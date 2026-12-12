@@ -41,6 +41,10 @@ class LLMCache:
                 (key, value),
             )
 
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
 
 def cache_key(model: str, schema: type[BaseModel], messages: list) -> str:
     # The schema's JSON definition is part of the key so that changing a

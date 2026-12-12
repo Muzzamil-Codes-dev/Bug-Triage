@@ -159,5 +159,10 @@ def test_review_finished_thread_returns_409(client):
 
 def test_empty_bug_report_returns_422(client):
     response = client.post("/bug-triage", json={"bug_report": "   "})
-
     assert response.status_code == 422
+
+
+def test_health_endpoint_is_lightweight(client):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

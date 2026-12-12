@@ -113,8 +113,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
     return builder.compile(checkpointer=checkpointer)
 
 
-graph = build_graph(
-    make_checkpointer(
-        os.getenv("CHECKPOINT_DB", str(DEFAULT_CHECKPOINT_DB))
-    )
+checkpointer = make_checkpointer(
+    os.getenv("CHECKPOINT_DB", str(DEFAULT_CHECKPOINT_DB))
 )
+graph = build_graph(checkpointer)

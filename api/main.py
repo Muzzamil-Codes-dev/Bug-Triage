@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from api.frontend import mount_frontend
 from api.schema.triage import (
@@ -5,8 +6,24 @@ BugTriageRequest,ReviewTriageRequest,TriageThreadResponse )
 from graph.graph import graph
 from uuid import uuid4
 from langgraph.types import Command
+from Models.Nodes import llm_cache
+from graph.graph import checkpointer
 
-app = FastAPI(title="Bug Triage API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    if llm_cache is not None:
+        llm_cache.close()
+    checkpointer.conn.close()
+
+
+app = FastAPI(title="Bug Triage API", lifespan=lifespan)
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    return {"status": "ok"}
 
 
 def _thread_config(thread_id: str) -> dict:
