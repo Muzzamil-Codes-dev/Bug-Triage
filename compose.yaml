@@ -1,0 +1,55 @@
+name: bug-triage
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: bug-triage:1.0.0
+    ports:
+      - "127.0.0.1:8080:8000"
+    environment:
+      OPENAI_API_KEY: "${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env or the shell}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4o-mini}"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      CHECKPOINT_DB: "/app/data/checkpoints.sqlite"
+      LLM_CACHE_DB: "/app/data/llm_cache.sqlite"
+    volumes:
+      - triage-data:/app/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    restart: unless-stopped
+    stop_grace_period: 35s
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    cpus: "2.0"
+    mem_limit: 1g
+    mem_reservation: 256m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"
+        ]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  triage-data:
+
