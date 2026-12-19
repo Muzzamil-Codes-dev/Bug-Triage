@@ -1,7 +1,8 @@
 import pytest
 
+from Models.bug_model import BugReport, InvestigationPlan, InvestigationTask
 from Models.Nodes import assign_worker
-from Models.bug_model import InvestigationTask,BugReport,InvestigationPlan
+
 
 def test_assign_worker_sends_one_worker_per_task():
     bug_report = BugReport(

@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-from Models.Nodes import extract_bug
 from Models.bug_model import BugReport
+from Models.Nodes import extract_bug
 
 
 def test_extract_bug_returns_bug_report():

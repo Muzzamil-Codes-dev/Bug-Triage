@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
-from Models.Nodes import synthesize_triage
+
 from Models.bug_model import BugReport, WorkerResult
-from Models.Nodes import TriageResult
+from Models.Nodes import TriageResult, synthesize_triage
 
 # Testing the LLM Node
 
