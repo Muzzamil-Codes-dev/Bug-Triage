@@ -5,6 +5,11 @@ from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END
 from langgraph.types import Command, Overwrite, Send, interrupt
+<<<<<<< HEAD
+=======
+from pydantic import BaseModel
+
+>>>>>>> main
 from Models.bug_model import (
     BugReport,
     EvaluationResult,

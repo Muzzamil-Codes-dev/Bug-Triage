@@ -1,5 +1,10 @@
 from typing import Literal
 
+<<<<<<< HEAD
+=======
+from pydantic import BaseModel, model_validator
+
+>>>>>>> main
 from Models.bug_model import (
     BugReport,
     EvaluationResult,
