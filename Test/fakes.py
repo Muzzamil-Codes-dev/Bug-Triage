@@ -2,11 +2,11 @@
 
 from Models.bug_model import (
     BugReport,
+    EvaluationResult,
     InvestigationPlan,
     InvestigationTask,
-    WorkerResult,
     TriageResult,
-    EvaluationResult,
+    WorkerResult,
 )
 
 BUG_REPORT = BugReport(

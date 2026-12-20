@@ -1,12 +1,12 @@
 from unittest.mock import patch
 
 import pytest
+from fakes import FakeLLM
 from fastapi.testclient import TestClient
 
 from api.main import app
 from graph.graph import graph
 from Models.bug_model import EvaluationResult, InvestigationPlan, WorkerResult
-from fakes import FakeLLM
 
 # End-to-end tests of the API running the real compiled graph, with the
 # LLM replaced by a fake that returns a canned object per output schema.

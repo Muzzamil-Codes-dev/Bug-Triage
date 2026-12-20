@@ -1,19 +1,20 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
-from typing import Optional, Literal
 
 
 class BugReport(BaseModel):
     title: str
     description: str
 
-    environment: Optional[str] = None
-    service: Optional[str] = None
-    logs: Optional[list[str]] = None
-    stack_trace: Optional[str] = None
-    reproduction_steps: Optional[list[str]] = None
-    recent_changes: Optional[list[str]] = None
-    user_impact: Optional[str] = None
-    other_supplied_evidence: Optional[str] = None
+    environment: str | None = None
+    service: str | None = None
+    logs: list[str] | None = None
+    stack_trace: str | None = None
+    reproduction_steps: list[str] | None = None
+    recent_changes: list[str] | None = None
+    user_impact: str | None = None
+    other_supplied_evidence: str | None = None
 
 
 class InvestigationTask(BaseModel):
@@ -75,10 +76,10 @@ class EvaluationResult(BaseModel):
     actionability_score: float = Field(ge=0.0, le=1.0)
 
     identified_issues: list[str]
-    revision_feedback: Optional[str] = None
+    revision_feedback: str | None = None
 
 
 class HumanDecision(BaseModel):
     decision: Literal["approve", "revise", "reject"]
-    feedback: Optional[str] = None
-    corrections: Optional[str] = None
+    feedback: str | None = None
+    corrections: str | None = None

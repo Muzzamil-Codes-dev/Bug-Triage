@@ -1,5 +1,5 @@
-from Models.Nodes import routing, MAX_REVISIONS
 from Models.bug_model import EvaluationResult
+from Models.Nodes import MAX_REVISIONS, routing
 
 
 def _evaluation(passed: bool) -> EvaluationResult:

@@ -6,7 +6,6 @@ from langgraph.types import Overwrite
 
 from Models.Nodes import human_review
 
-
 STATE = {
     "triage_result": "triage",
     "evaluation": "evaluation",

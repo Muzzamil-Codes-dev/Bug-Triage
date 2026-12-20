@@ -2,30 +2,28 @@ import os
 from typing import Literal
 
 from dotenv import load_dotenv
-from pydantic import BaseModel
-
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END
-from langgraph.types import Send, Command, Overwrite, interrupt
+from langgraph.types import Command, Overwrite, Send, interrupt
+from pydantic import BaseModel
 
-from Models.llm_cache import cache_key, make_llm_cache
-from Models.state import BugTriageState, WorkerState
 from Models.bug_model import (
     BugReport,
-    InvestigationPlan,
-    WorkerResult,
-    TriageResult,
     EvaluationResult,
     HumanDecision,
+    InvestigationPlan,
+    TriageResult,
+    WorkerResult,
 )
-
+from Models.llm_cache import cache_key, make_llm_cache
+from Models.state import BugTriageState, WorkerState
 from prompts.prompts import (
+    EVALUATOR_PROMPT,
+    REVISION_PROMPT,
+    SYNTHESIZER_PROMPT,
     SYSTEM_EXTRACT_BUG,
     SYSTEM_INVESTIGATION_PLAN,
     WORKER_PROMPT,
-    SYNTHESIZER_PROMPT,
-    EVALUATOR_PROMPT,
-    REVISION_PROMPT,
 )
 
 load_dotenv()

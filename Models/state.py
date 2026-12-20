@@ -1,14 +1,14 @@
-from typing import TypedDict, Annotated, NotRequired
 import operator
+from typing import Annotated, NotRequired, TypedDict
 
 from Models.bug_model import (
     BugReport,
-    InvestigationPlan,
-    InvestigationTask,
-    WorkerResult,
-    TriageResult,
     EvaluationResult,
     HumanDecision,
+    InvestigationPlan,
+    InvestigationTask,
+    TriageResult,
+    WorkerResult,
 )
 
 
