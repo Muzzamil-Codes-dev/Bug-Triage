@@ -1,9 +1,8 @@
 from unittest.mock import patch
 
 from fakes import TRIAGE, FakeLLM
-from langgraph.types import Command
-
 from graph.graph import build_graph, make_checkpointer
+from langgraph.types import Command
 
 CONFIG = {"configurable": {"thread_id": "thread-1"}}
 

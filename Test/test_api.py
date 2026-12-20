@@ -1,10 +1,9 @@
 from unittest.mock import patch
 
 import pytest
+from api.main import app
 from fakes import FakeLLM
 from fastapi.testclient import TestClient
-
-from api.main import app
 from graph.graph import graph
 from Models.bug_model import EvaluationResult, InvestigationPlan, WorkerResult
 

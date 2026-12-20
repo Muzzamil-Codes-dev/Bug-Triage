@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      ## we need to put the repositry into the runner's workspace so that uv can find uv.lock and uv.toml
+      - uses: actions/checkout@v7 
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2

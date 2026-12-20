@@ -1,13 +1,12 @@
 from typing import Literal
 
-from pydantic import BaseModel, model_validator
-
 from Models.bug_model import (
     BugReport,
     EvaluationResult,
     HumanDecision,
     TriageResult,
 )
+from pydantic import BaseModel, model_validator
 
 TriageStatus = Literal["awaiting_review", "completed", "rejected"]
 

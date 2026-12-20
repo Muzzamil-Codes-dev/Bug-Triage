@@ -5,8 +5,6 @@ from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END
 from langgraph.types import Command, Overwrite, Send, interrupt
-from pydantic import BaseModel
-
 from Models.bug_model import (
     BugReport,
     EvaluationResult,
@@ -25,6 +23,7 @@ from prompts.prompts import (
     SYSTEM_INVESTIGATION_PLAN,
     WORKER_PROMPT,
 )
+from pydantic import BaseModel
 
 load_dotenv()
 
