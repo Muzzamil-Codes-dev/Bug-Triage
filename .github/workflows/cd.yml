@@ -1,0 +1,147 @@
+name: CD
+
+# main        -> publishes ghcr.io/<owner>/bug-triage:edge (+ sha tag)
+#              then deploys that exact commit to Render (see docs/cicd.md)
+# v1.2.3 tag  -> publishes :1.2.3, :1.2, :1, :latest and creates a GitHub Release
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish image to GHCR
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write      # sigstore signing for the provenance attestation
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # GHCR image names must be lowercase; github.repository keeps the owner's capitals.
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=edge,branch=main
+            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    name: GitHub Release
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TAG" \
+            --generate-notes \
+            --notes "Docker image: \`$IMAGE:${TAG#v}\` (\`$DIGEST\`)"
+
+  deploy:
+    name: Deploy to Render
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Add required reviewers to the "production" environment in repo settings for a manual approval gate.
+    environment:
+      name: production
+      url: ${{ vars.RENDER_APP_URL }}
+    permissions: {}
+    steps:
+      - name: Trigger Render deploy
+        id: hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set, skipping deploy. See docs/cicd.md."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Deploy this exact commit. Render pulls the tag for this deploy only.
+          ref="${IMAGE}:sha-${GITHUB_SHA::7}"
+          encoded=$(jq -rn --arg v "$ref" '$v|@uri')
+          curl -fsS --retry 3 --retry-delay 5 -X POST "${HOOK}&imgURL=${encoded}"
+          echo; echo "Render deploy started for ${ref}"
+      # The hook returns as soon as the deploy starts, so confirm the service is answering.
+      # Caveat: the previous version may still answer until Render switches traffic over.
+      - name: Wait for /healthz
+        if: steps.hook.outputs.skipped != 'true' && vars.RENDER_APP_URL != ''
+        env:
+          APP_URL: ${{ vars.RENDER_APP_URL }}
+        run: |
+          sleep 60
+          for i in $(seq 1 30); do
+            if curl -fsS "${APP_URL%/}/healthz"; then echo; echo "healthy"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::${APP_URL} did not become healthy within ~6 minutes"
+          exit 1

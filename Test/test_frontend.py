@@ -1,11 +1,10 @@
 import os
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from api.frontend import mount_frontend
 from api.main import app as api_app
 from bug_triage_project.frontend import needs_build
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def _app_with_api_route() -> FastAPI:

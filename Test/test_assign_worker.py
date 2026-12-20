@@ -1,5 +1,8 @@
 import pytest
+<<<<<<< HEAD
+=======
 
+>>>>>>> main
 from Models.bug_model import BugReport, InvestigationPlan, InvestigationTask
 from Models.Nodes import assign_worker
 
