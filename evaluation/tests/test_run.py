@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from evaluation import run as cli
+from evaluation.clients import V1Client
 from evaluation.dataset import load_reports
 from evaluation.fake_upstream import FakeUpstream
 
@@ -195,6 +196,14 @@ def test_v1_must_start_with_an_empty_database(tmp_path):
     with fake_servers() as (app, _), pytest.raises(SystemExit, match="empty database"):
         app.triages["tri_old"] = {"id": "tri_old"}
         cli.main(arguments("v1", tmp_path))
+
+
+def test_v1_may_leave_the_team_open():
+    result = v1_result("Something is slow.", []) | {"team": None}
+
+    prediction = V1Client("http://127.0.0.1", timeout=1).read_result(result)
+
+    assert prediction.team is None
 
 
 def test_stops_when_no_app_is_running(tmp_path):

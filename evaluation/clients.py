@@ -150,7 +150,8 @@ class V1Client:
         ]
         return Prediction(
             severity=severity["value"],
-            team=team["name"],
+            # The new version may say that the report does not show a team.
+            team=team["name"] if team else None,
             components=result["components"],
             conclusions="\n".join(conclusions),
             full_text="\n".join([*conclusions, *quotes, *result["open_questions"]]),
