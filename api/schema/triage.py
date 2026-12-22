@@ -26,6 +26,13 @@ class ReviewTriageRequest(BaseModel):
             raise ValueError("Feedback is required to request a revision.")
         return self
 
+class RunProblem(BaseModel):
+    """Returned instead of a triage while it is running or after it failed."""
+
+    thread_id : str
+    status : Literal["running", "failed"]
+    detail : str
+
 class TriageThreadResponse(BaseModel):
     """Current state of a triage thread; returned by every endpoint."""
 
