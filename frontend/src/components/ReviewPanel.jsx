@@ -1,116 +1,166 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const BUSY_LABELS = {
-  approve: "Approving…",
-  revise: "Re-investigating…",
-  reject: "Rejecting…",
-};
+import { SEVERITY_WORDS } from "../lib/words.js";
+import Notice from "./Notice.jsx";
+import StaleNotice from "./StaleNotice.jsx";
 
-const DECISION_LABELS = {
-  approve: "Approved",
-  revise: "Asked for a revision",
-  reject: "Rejected",
-};
+function describeChanges(changes, teams) {
+  const lines = [];
+  if (changes.severity) lines.push(`Urgency: ${SEVERITY_WORDS[changes.severity]}`);
+  if (changes.team) {
+    const team = teams?.find((item) => item.id === changes.team);
+    lines.push(`Team: ${team?.name ?? changes.team}`);
+  }
+  if (changes.components) {
+    lines.push(`Parts: ${changes.components.join(", ") || "none"}`);
+  }
+  return lines;
+}
 
-export default function ReviewPanel({ status, round, busyDecision, history, onReview }) {
-  const [feedback, setFeedback] = useState("");
-  const [feedbackError, setFeedbackError] = useState(null);
-  const feedbackRef = useRef(null);
-  const awaitingReview = status === "awaiting_review";
-  const busy = busyDecision !== null;
+/** Three ways to decide. The note is kept until a decision has gone through. */
+export default function ReviewPanel({
+  draft,
+  changes,
+  options,
+  busy,
+  error,
+  wasStale,
+  onNote,
+  onUndoChanges,
+  onDecide,
+}) {
+  const [noteProblem, setNoteProblem] = useState(false);
+  const [confirmingReject, setConfirmingReject] = useState(false);
+  const noteRef = useRef(null);
+  const confirmRef = useRef(null);
+  const changeLines = describeChanges(changes, options.options?.teams);
 
-  async function review(decision) {
-    const text = feedback.trim();
-    if (decision === "revise" && !text) {
-      setFeedbackError("Describe what should change before requesting a revision.");
-      feedbackRef.current?.focus();
+  useEffect(() => {
+    if (confirmingReject) confirmRef.current.focus();
+  }, [confirmingReject]);
+
+  function decide(decision) {
+    if (busy) return;
+    if (decision === "revise" && !draft.feedback.trim()) {
+      setNoteProblem(true);
+      noteRef.current.focus();
       return;
     }
-
-    setFeedbackError(null);
-    const succeeded = await onReview(decision, text);
-    if (succeeded) {
-      setFeedback("");
-    }
-  }
-
-  function decisionButton(decision, label, className) {
-    return (
-      <button
-        type="button"
-        className={`button ${className}`}
-        disabled={busy}
-        onClick={() => review(decision)}
-      >
-        {busyDecision === decision ? BUSY_LABELS[decision] : label}
-      </button>
-    );
+    onDecide(decision);
   }
 
   return (
-    <section className="card review">
-      <div className="panel-head">
-        <h2>Your review</h2>
-        <span className="badge round">Round {round}</span>
-      </div>
+    <section className="review" aria-labelledby="review-title">
+      <h2 id="review-title">Does this look right?</h2>
+      <p>Nothing is settled until you decide.</p>
 
-      {awaitingReview ? (
-        <>
-          <p className="muted">
-            Approve or reject the triage, or tell the agents what to change.
-            A revision re-plans and re-investigates the bug with your
-            feedback, then comes back here for review.
-          </p>
-
-          <label htmlFor="review-feedback" className="field-label">
-            Feedback <span className="muted">(required for a revision)</span>
-          </label>
-          <textarea
-            id="review-feedback"
-            ref={feedbackRef}
-            value={feedback}
-            onChange={(event) => {
-              setFeedback(event.target.value);
-              setFeedbackError(null);
-            }}
-            placeholder="e.g. Checkout is revenue-critical, raise the severity and add a rollback as the first action."
-            rows={4}
-            disabled={busy}
-            aria-invalid={feedbackError !== null}
-            aria-describedby={feedbackError ? "feedback-error" : undefined}
-          />
-          {feedbackError && (
-            <p id="feedback-error" className="field-error" role="alert">
-              {feedbackError}
-            </p>
-          )}
-
-          <div className="review-actions">
-            {decisionButton("revise", "Request revision", "revise")}
-            {decisionButton("approve", "Approve", "approve")}
-            {decisionButton("reject", "Reject", "reject")}
-          </div>
-        </>
-      ) : (
-        <p className={`final-status ${status}`}>
-          {status === "completed"
-            ? "✓ This triage was approved."
-            : "✕ This triage was rejected."}
-        </p>
+      {options.failed && (
+        <Notice title="The team and urgency choices did not load">
+          You can still decide without them.{" "}
+          <button type="button" className="text-button" onClick={options.reload}>
+            Load them again
+          </button>
+        </Notice>
       )}
 
-      {history.length > 0 && (
-        <section className="history">
-          <h3>History</h3>
-          <ol>
-            {history.map((entry, index) => (
-              <li key={index}>
-                <strong>{DECISION_LABELS[entry.decision]}</strong>
-                {entry.feedback && <q>{entry.feedback}</q>}
-              </li>
+      {changeLines.length > 0 && (
+        <div className="pending-changes">
+          <h3>What you changed</h3>
+          <ul>
+            {changeLines.map((line) => (
+              <li key={line}>{line}</li>
             ))}
-          </ol>
-        </section>
+          </ul>
+          <p>Saved only if you approve.</p>
+          <button type="button" className="text-button" onClick={onUndoChanges}>
+            Undo these changes
+          </button>
+        </div>
+      )}
+
+      <label htmlFor="note">A note, if you have one</label>
+      <textarea
+        id="note"
+        ref={noteRef}
+        rows={3}
+        value={draft.feedback}
+        placeholder="For example: this only happens with saved cards, look there first."
+        aria-invalid={noteProblem || undefined}
+        aria-describedby="note-help"
+        onChange={(event) => {
+          setNoteProblem(false);
+          onNote(event.target.value);
+        }}
+      />
+      <p id="note-help" className={noteProblem ? "field-problem" : "field-help"} role={noteProblem ? "alert" : undefined}>
+        {noteProblem
+          ? "Say what should be different, then send it back."
+          : "Needed only when you send it back."}
+      </p>
+
+      {wasStale && <StaleNotice status="awaiting_review" />}
+      {error && (
+        <Notice tone="error" title={error.title}>
+          {error.text}
+        </Notice>
+      )}
+
+      {confirmingReject ? (
+        <div className="confirm">
+          <p>Reject this triage? You cannot reopen it afterwards.</p>
+          <div className="button-row">
+            <button
+              type="button"
+              ref={confirmRef}
+              className="button danger"
+              aria-disabled={busy !== null}
+              onClick={() => decide("reject")}
+            >
+              {busy === "reject" ? "Rejecting..." : "Yes, reject it"}
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setConfirmingReject(false);
+                noteRef.current.focus();
+              }}
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row">
+          <button
+            type="button"
+            className="button primary"
+            aria-disabled={busy !== null}
+            onClick={() => decide("approve")}
+          >
+            {busy === "approve"
+              ? "Approving..."
+              : changeLines.length > 0
+                ? "Approve with changes"
+                : "Approve"}
+          </button>
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy !== null}
+            onClick={() => decide("revise")}
+          >
+            {busy === "revise" ? "Sending back..." : "Send back"}
+          </button>
+          <button
+            type="button"
+            className="button quiet-danger"
+            aria-disabled={busy !== null}
+            onClick={() => setConfirmingReject(true)}
+          >
+            Reject
+          </button>
+        </div>
       )}
     </section>
   );
