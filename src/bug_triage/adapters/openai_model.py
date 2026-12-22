@@ -57,9 +57,14 @@ class OpenAIModel:
                 ],
                 response_format=answer_type,
             )
-        except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
+        except openai.AuthenticationError as error:
             raise _unavailable(
                 "The model provider refused the API key. Check OPENAI_API_KEY."
+            ) from error
+        except openai.PermissionDeniedError as error:
+            raise _unavailable(
+                "The model provider does not allow this request. Check what the "
+                "API key may use."
             ) from error
         except openai.RateLimitError as error:
             raise _unavailable(
