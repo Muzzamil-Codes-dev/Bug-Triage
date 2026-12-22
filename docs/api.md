@@ -319,17 +319,36 @@ start and can be retried. Run only one server process per database.
 1. **extract**: one model call reads the report and picks exact quotes. Code
    looks up every quote. If one is not in the report, the model gets one more
    try.
-2. **duplicates**: finds nothing yet, because there is no search.
+2. **duplicates**: SQLite searches past reports for the same words. If any are
+   close enough, one model call decides which of them, at most 5, are the same
+   problem. Code ignores any id that was not on that list.
 3. **assess**: one model call suggests the team, components, causes and next
    steps. It only sees quotes that passed the lookup.
 4. **check**: code removes causes without evidence, accepts only a
    configured team, and applies the severity table in
    `src/bug_triage/triage/policy.py`.
 
-That makes 2 model calls, or 3 when a quote had to be tried again. Code stops a
-run that asks for more than 4. When a call does not get through, the OpenAI SDK
+That makes 2 model calls when no past report is close, and 3 when one is. A
+quote that had to be tried again adds one more. Code stops a run that asks for
+more than 4. When a call does not get through, the OpenAI SDK
 repeats the HTTP request at most 2 times, so the number of requests can be
 higher than the number of calls.
+
+## Duplicates
+
+The search is SQLite's own full-text search (FTS5). It leaves out the triage
+itself, rejected triages and triages that have no result yet. A past report must
+share at least 3 words with the new one, not counting very common words. Otherwise
+the model is not asked. The index is updated in the same transaction as the triage, so the two
+cannot drift apart.
+
+I did not add embeddings. They would add a paid call per report, a second index
+to keep in step and another thing to explain, and I have no evidence that they
+would find more. Word search does miss duplicates that use different words, such
+as "cannot pay" and "checkout is down". To decide, I would take a set of report
+pairs that people marked as duplicates and measure how often the true duplicate
+is among the 5 candidates (recall at 5). If embeddings find clearly more of them
+than word search on the same pairs, they are worth adding.
 
 ## Severity
 

@@ -1,7 +1,9 @@
+import sqlite3
 import threading
 from datetime import UTC, datetime
 
 import pytest
+from fakes import past_triage
 
 from bug_triage.adapters.sqlite_store import SqliteStore
 from bug_triage.triage.errors import TooBusy
@@ -137,3 +139,62 @@ def test_late_progress_of_an_old_run_is_ignored(store):
     store.save_steps("tri_1", 4, [Step(name="extract", status="done")], NOW)
 
     assert store.get("tri_1").steps[0].status == "pending"
+
+
+def _similar(store, *words, exclude_id="tri_new"):
+    return [triage.id for triage in store.find_similar(list(words), exclude_id, 5)]
+
+
+def test_search_leaves_out_itself_rejected_and_unfinished_triages(store):
+    store.create(past_triage("tri_good"), None, max_waiting=5)
+    store.create(past_triage("tri_rejected", status="rejected"), None, max_waiting=5)
+    store.create(past_triage("tri_self"), None, max_waiting=5)
+    unfinished = past_triage("tri_unfinished").model_copy(update={"result": None})
+    store.create(unfinished, None, max_waiting=5)
+
+    assert _similar(store, "login", exclude_id="tri_self") == ["tri_good"]
+    assert _similar(store, "refund") == []
+    assert _similar(store) == []
+
+
+def test_search_puts_the_best_match_first_and_knows_word_endings(store):
+    store.create(past_triage("tri_1", report="Refunds and login."), None, 5)
+    store.create(past_triage("tri_2", report="Exports crashed twice."), None, 5)
+
+    assert _similar(store, "crash", "export", "login") == ["tri_2", "tri_1"]
+
+
+def test_the_title_is_indexed_by_the_same_save(store):
+    queued = past_triage("tri_1", status="queued", report="Broken.")
+    store.create(queued.model_copy(update={"result": None}), None, max_waiting=5)
+
+    done = past_triage("tri_1", status="awaiting_review", report="Broken.", title="Kiwi")
+    done = done.model_copy(update={"version": 5})
+    assert store.save(done, expected_version=99) is False
+    assert _similar(store, "kiwi") == []
+
+    assert store.save(done, expected_version=4) is True
+    assert _similar(store, "kiwi") == ["tri_1"]
+
+
+@pytest.mark.parametrize(
+    "word",
+    ['"', '" OR "', "NOT", "NEAR(", "title:", "*", "^", "(", "___", "it's", "\N{BUG}", "-"],
+)
+def test_search_words_cannot_act_as_operators(store, word):
+    store.create(past_triage("tri_1"), None, max_waiting=5)
+
+    assert _similar(store, word) == []
+    assert _similar(store, word, "login") == ["tri_1"]
+
+
+def test_triages_from_before_the_search_are_indexed_at_the_start(store):
+    store.create(past_triage("tri_1"), None, max_waiting=5)
+    db = sqlite3.connect(store._path)
+    db.execute("DROP TABLE triage_search")
+    db.close()
+
+    store.open()
+    store.open()
+
+    assert _similar(store, "login") == ["tri_1"]

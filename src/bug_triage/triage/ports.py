@@ -53,6 +53,13 @@ class TriageStore(Protocol):
         """Newest first, starting after the triage `before_id`."""
         ...
 
+    def find_similar(self, words: list[str], exclude_id: str, limit: int) -> list[Triage]:
+        """Past triages with a result that contain any of the words, best first.
+
+        Leaves out `exclude_id` and rejected triages.
+        """
+        ...
+
     def save(
         self, triage: Triage, expected_version: int, max_waiting: int | None = None
     ) -> bool:

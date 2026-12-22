@@ -1,10 +1,16 @@
 """A scripted model and a few ready answers, shared by the tests."""
 
 import threading
+from datetime import UTC, datetime
 
-from bug_triage.triage.answers import Assessment, ExtractedFacts, QuotedEvidence
+from bug_triage.triage.answers import (
+    Assessment,
+    DuplicateMatches,
+    ExtractedFacts,
+    QuotedEvidence,
+)
 from bug_triage.triage.errors import RunFailed
-from bug_triage.triage.models import Cause
+from bug_triage.triage.models import Cause, Severity, Triage, TriageResult
 from bug_triage.triage.ports import ModelReply
 
 REPORT = "Login returns HTTP 500 since v2. Many customers cannot log in."
@@ -32,6 +38,9 @@ ASSESSMENT = Assessment(
 )
 
 
+NO_DUPLICATES = DuplicateMatches(matches=[])
+
+
 def facts(**changes) -> ExtractedFacts:
     return FACTS.model_copy(update=changes)
 
@@ -47,10 +56,16 @@ class ScriptedModel:
     kept in `calls` as (answer type, data).
     """
 
-    def __init__(self, facts=(FACTS,), assessments=(ASSESSMENT,)):
+    def __init__(
+        self,
+        facts=(FACTS,),
+        assessments=(ASSESSMENT,),
+        duplicates=(NO_DUPLICATES,),
+    ):
         self._scripts = {
             ExtractedFacts: list(facts),
             Assessment: list(assessments),
+            DuplicateMatches: list(duplicates),
         }
         self.calls = []
 
@@ -81,3 +96,31 @@ class BlockingModel(ScriptedModel):
 
 
 OUTAGE = RunFailed("model_unavailable", "The model is away. Retry in a moment.")
+
+
+def past_triage(id: str, status="approved", report=REPORT, title="Login fails") -> Triage:
+    """A triage that already has a result."""
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    result = TriageResult(
+        title=title,
+        summary="Customers cannot log in.",
+        severity=Severity(value="high", reason="A core flow is broken."),
+        team=None,
+        components=[],
+        causes=[],
+        actions=[],
+        evidence=[],
+        dropped_evidence=0,
+        duplicates=[],
+        open_questions=[],
+    )
+    return Triage(
+        id=id,
+        status=status,
+        version=4,
+        report=report,
+        created_at=now,
+        updated_at=now,
+        steps=[],
+        result=result,
+    )

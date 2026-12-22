@@ -33,6 +33,17 @@ class ExtractedFacts(BaseModel):
     )
 
 
+class DuplicateMatch(BaseModel):
+    id: str = Field(description="The id of one of the candidates.")
+    reason: str = Field(description="One sentence on why it is the same problem.")
+
+
+class DuplicateMatches(BaseModel):
+    matches: list[DuplicateMatch] = Field(
+        description="Empty if no candidate is the same problem."
+    )
+
+
 class Assessment(BaseModel):
     team_id: str | None = Field(
         description="The id of one team from the list, or null if the report "

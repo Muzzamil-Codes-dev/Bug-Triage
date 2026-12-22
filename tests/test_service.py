@@ -262,11 +262,14 @@ def test_the_worst_run_stays_within_the_call_limit(start):
 
     assert _finished(service, service.submit(REPORT)).status == "awaiting_review"
     assert len(model.calls) == 3
-    assert len(model.calls) <= MAX_MODEL_CALLS
+
+    # The second report finds the first one, which adds the duplicate check.
+    assert _finished(service, service.submit(REPORT)).status == "awaiting_review"
+    assert len(model.calls) == 3 + MAX_MODEL_CALLS
 
 
 def test_a_runaway_workflow_is_stopped_at_the_limit(start, monkeypatch):
-    def ask_forever(job, model, teams, on_step):
+    def ask_forever(job, model, teams, search, on_step):
         while True:
             model.ask("Again.", {"report": job.report}, ExtractedFacts)
 
