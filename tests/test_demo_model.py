@@ -48,7 +48,7 @@ def test_the_samples_get_different_answers():
     results = [_run(report) for report in SAMPLES]
 
     assert [result.severity.value for result in results] == ["high", "high", "low"]
-    assert [result.team.id for result in results] == ["payments", "accounts", "web"]
+    assert [result.team.id for result in results] == ["payments", "identity", "storefront"]
 
 
 def test_feedback_is_answered_honestly():

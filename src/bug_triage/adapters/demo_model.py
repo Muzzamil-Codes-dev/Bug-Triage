@@ -13,26 +13,32 @@ from pydantic import BaseModel
 
 from bug_triage.triage.answers import Assessment, ExtractedFacts, QuotedEvidence
 from bug_triage.triage.models import Cause, Supports
-from bug_triage.triage.policy import Effect, Environment, Scope, Workaround
+from bug_triage.triage.policy import Effect, Scope, Workaround
 from bug_triage.triage.ports import ModelReply
 
 DEMO_NOTE = "This is a demo answer made with simple word rules, not by a model."
 
-_LOST = r"data loss|lost data|deleted|leak|exposed|vulnerab|security"
-_CORE = r"checkout|payment|place order|log ?in|sign ?in|password"
+_BREACH = r"leak|exposed|vulnerab|security"
+_LOST = r"data loss|lost data|deleted"
+_CORE = r"checkout|payment|\border|log ?in|sign ?in|search"
 _BROKEN = r"\b5\d\d\b|fail|error|crash|cannot|can't|broken|exception|does not work"
 _COSMETIC = r"overlap|align|colou?r|typo|cosmetic|spacing|layout|minor"
-_IMPACT = rf"{_LOST}|{_BROKEN}|{_COSMETIC}|customers|users"
+_IMPACT = rf"{_BREACH}|{_LOST}|{_BROKEN}|{_COSMETIC}|customers|users"
 _STATED_CHANGE = r"^recent change"
 _CAUSE = r"deploy|refactor|moved|migrat|upgrad|since v?\d"
 _COMPONENT = r"^service:|\bat \w+\.\w+\(|file \"|\bpage\b"
 _CONTEXT = r"^environment:|production|staging|chrome|firefox|safari|android|ios\b"
 
 _TEAM_WORDS = (
-    ("payments", r"checkout|payment|refund|invoice|\border\b"),
-    ("accounts", r"log ?in|sign ?in|password|session|auth"),
-    ("web", r"button|page|screen|browser|css|layout"),
-    ("platform", r"database|queue|timeout|server|deploy|redis|postgres"),
+    ("payments", r"checkout|payment|refund|charge"),
+    ("identity", r"log ?in|sign ?in|password|session|auth"),
+    ("storefront", r"button|page|screen|browser|layout|\bcart\b"),
+    ("mobile", r"mobile app|\bios app|android app"),
+    ("orders", r"\borders?\b|shipping|delivery"),
+    ("search", r"search|filter|ranking"),
+    ("notifications", r"email|\bsms\b|push"),
+    ("data", r"export|analytics|\bcsv\b|pipeline"),
+    ("platform", r"database|queue|server|redis|postgres|network"),
 )
 
 
@@ -62,7 +68,6 @@ def _extract(data: Mapping[str, str]) -> ExtractedFacts:
         summary=_shorten(impact or sentences[0], 240),
         effect=_effect(impact),
         scope=_scope(report),
-        environment=_environment(report),
         workaround=_workaround(report),
         evidence=evidence,
     )
@@ -103,31 +108,21 @@ def _title(sentences: list[str]) -> str:
 
 
 def _effect(impact: str) -> Effect:
+    if _has(_BREACH, impact):
+        return "security_breach"
     if _has(_LOST, impact):
-        return "data_loss_or_security"
+        return "data_lost"
     if _has(_COSMETIC, impact):
         return "minor"
     if _has(_BROKEN, impact):
-        return "core_function_broken" if _has(_CORE, impact) else "other_function_broken"
+        return "core_flow_broken" if _has(_CORE, impact) else "other_function_broken"
     return "unknown"
 
 
 def _scope(report: str) -> Scope:
-    if _has(r"every(one|body)|all (users|customers)", report):
-        return "everyone"
-    if _has(r"\d+ ?%|many|customers|users", report):
-        return "many"
-    if _has(r"only|one (user|customer)|some", report):
-        return "few"
-    return "unknown"
-
-
-def _environment(report: str) -> Environment:
-    if _has(r"\bproduction\b", report):
-        return "production"
-    if _has(r"\b(staging|test environment|localhost)\b", report):
-        return "not_production"
-    return "unknown"
+    if _has(r"every(one|body)|(all|most) (users|customers)", report):
+        return "most_users"
+    return "some_users" if _has(r"\d+ ?%|customers|users|only", report) else "unknown"
 
 
 def _workaround(report: str) -> Workaround:
@@ -169,16 +164,16 @@ def _change(quote: str) -> str:
     return _shorten(re.sub(r"(?i)^recent changes?:\s*", "", quote), 160)
 
 
-def _team_id(report: str, teams: str) -> str:
-    """The configured team whose words occur most, or the fallback team."""
+def _team_id(report: str, teams: str) -> str | None:
+    """The configured team whose words occur most, if any do."""
     known = {team["id"] for team in json.loads(teams)}
     counts = {
         team_id: len(re.findall(words, report, re.IGNORECASE))
         for team_id, words in _TEAM_WORDS
         if team_id in known
     }
-    best = max(counts, key=counts.__getitem__, default="triage")
-    return best if counts.get(best) else "triage"
+    best = max(counts, key=counts.__getitem__, default=None)
+    return best if best and counts[best] else None
 
 
 def _components(report: str) -> list[str]:

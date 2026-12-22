@@ -82,7 +82,7 @@ def test_a_run_goes_from_queued_to_awaiting_review(start):
     ready = _finished(service, queued)
     assert (ready.status, ready.version) == ("awaiting_review", 3)
     assert _step_statuses(ready) == ["done"] * 4
-    assert ready.result.team.id == "accounts"
+    assert ready.result.team.id == "identity"
 
 
 def test_secrets_never_reach_the_model_or_the_database(start, tmp_path):

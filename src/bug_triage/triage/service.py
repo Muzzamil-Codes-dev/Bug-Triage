@@ -313,7 +313,7 @@ def apply_corrections(
         team = find_team(teams, corrections.team)
         if team is None:
             raise InvalidInput("corrections.team", "This team is not in the list.")
-        if team.id != result.team.id:
+        if result.team is None or team.id != result.team.id:
             changes["team"] = TeamRef(id=team.id, name=team.name)
     if corrections.components is not None and corrections.components != result.components:
         changes["components"] = corrections.components

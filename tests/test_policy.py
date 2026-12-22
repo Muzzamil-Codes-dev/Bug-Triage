@@ -3,42 +3,41 @@ from typing import get_args
 
 import pytest
 
-from bug_triage.triage.models import SeverityValue, Team
+from bug_triage.triage.models import SeverityValue
 from bug_triage.triage.policy import (
-    FALLBACK_TEAM,
+    DEFAULT_TEAMS,
     SEVERITY_DESCRIPTIONS,
     SEVERITY_RULES,
     Effect,
-    Environment,
     ImpactFacts,
     Scope,
     Workaround,
     decide_severity,
-    with_fallback_team,
 )
 
 ALL_FACTS = [
     ImpactFacts(*values)
-    for values in product(*map(get_args, (Effect, Scope, Environment, Workaround)))
+    for values in product(*map(get_args, (Effect, Scope, Workaround)))
 ]
 
 
 @pytest.mark.parametrize(
-    ("effect", "scope", "environment", "workaround", "expected"),
+    ("effect", "scope", "workaround", "expected"),
     [
-        ("data_loss_or_security", "few", "unknown", "unknown", "critical"),
-        ("core_function_broken", "everyone", "production", "yes", "critical"),
-        ("core_function_broken", "many", "production", "unknown", "high"),
-        ("core_function_broken", "few", "production", "yes", "medium"),
-        ("core_function_broken", "everyone", "not_production", "no", "medium"),
-        ("other_function_broken", "many", "production", "no", "high"),
-        ("other_function_broken", "many", "production", "yes", "medium"),
-        ("minor", "everyone", "production", "no", "low"),
-        ("unknown", "everyone", "production", "no", "medium"),
+        ("security_breach", "unknown", "unknown", "critical"),
+        ("data_lost", "most_users", "unknown", "critical"),
+        ("data_lost", "some_users", "unknown", "high"),
+        ("core_flow_broken", "most_users", "yes", "critical"),
+        ("core_flow_broken", "some_users", "yes", "high"),
+        ("core_flow_broken", "unknown", "unknown", "high"),
+        ("other_function_broken", "most_users", "yes", "medium"),
+        ("other_function_broken", "most_users", "no", "medium"),
+        ("minor", "most_users", "no", "low"),
+        ("unknown", "most_users", "no", "medium"),
     ],
 )
-def test_policy(effect, scope, environment, workaround, expected):
-    severity = decide_severity(ImpactFacts(effect, scope, environment, workaround))
+def test_policy(effect, scope, workaround, expected):
+    severity = decide_severity(ImpactFacts(effect, scope, workaround))
 
     assert severity.value == expected
     assert severity.reason
@@ -56,8 +55,7 @@ def test_every_severity_is_described():
     assert tuple(SEVERITY_DESCRIPTIONS) == get_args(SeverityValue)
 
 
-def test_own_team_list_always_gets_a_fallback():
-    own = Team(id="games", name="Games", description="The games.")
+def test_team_ids_are_unique():
+    ids = [team.id for team in DEFAULT_TEAMS]
 
-    assert with_fallback_team((own,)) == (own, FALLBACK_TEAM)
-    assert with_fallback_team((FALLBACK_TEAM,)) == (FALLBACK_TEAM,)
+    assert len(ids) == len(set(ids)) == 9

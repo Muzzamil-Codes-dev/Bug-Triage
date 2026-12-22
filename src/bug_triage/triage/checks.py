@@ -14,7 +14,6 @@ from bug_triage.triage.models import (
     TriageResult,
 )
 from bug_triage.triage.policy import (
-    FALLBACK_TEAM,
     ImpactFacts,
     decide_severity,
     find_team,
@@ -80,14 +79,13 @@ def build_result(
     ]
     team = find_team(teams, assessment.team_id)
     if team is None:
-        team = find_team(teams, FALLBACK_TEAM.id) or FALLBACK_TEAM
-        questions.append("No listed team clearly owns this. Which team should take it?")
+        questions.append("The report does not show who owns this. Which team should?")
 
     return TriageResult(
         title=checked.facts.title,
         summary=checked.facts.summary,
         severity=_severity(checked),
-        team=TeamRef(id=team.id, name=team.name),
+        team=TeamRef(id=team.id, name=team.name) if team else None,
         components=_clean(assessment.components),
         causes=causes,
         actions=_clean(assessment.actions),
@@ -121,8 +119,7 @@ def _severity(checked: CheckedFacts) -> Severity:
     return decide_severity(
         ImpactFacts(
             effect=facts.effect if has_impact_quote else "unknown",
-            scope=facts.scope if has_impact_quote else "unknown",
-            environment=facts.environment,
+            scope=facts.scope,
             workaround=facts.workaround,
         )
     )

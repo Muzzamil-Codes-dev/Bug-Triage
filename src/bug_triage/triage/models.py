@@ -60,7 +60,8 @@ class TriageResult(BaseModel):
     title: str
     summary: str
     severity: Severity
-    team: TeamRef
+    # None if the report does not show which team owns the problem.
+    team: TeamRef | None
     components: list[str]
     causes: list[Cause]
     actions: list[str]

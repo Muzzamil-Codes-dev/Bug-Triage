@@ -36,7 +36,7 @@ def test_reads_the_environment(tmp_path):
     assert settings.openai_base_url == "http://127.0.0.1:1/v1"
     assert settings.demo is True
     assert settings.port == 8180
-    assert [team.id for team in settings.teams] == ["a", "triage"]
+    assert [team.id for team in settings.teams] == ["a"]
 
 
 @pytest.mark.parametrize("value", ["0", "true", ""])

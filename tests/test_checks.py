@@ -1,3 +1,4 @@
+import pytest
 from fakes import BAD_QUOTE, FACTS, REPORT, assessment, facts
 
 from bug_triage.triage.answers import QuotedEvidence
@@ -74,22 +75,23 @@ def test_severity_comes_from_the_policy():
     result = _result()
 
     assert result.severity.value == "high"
-    assert result.severity.reason == "A core function is broken for some users."
+    assert result.severity.reason == "A core flow is broken for some users."
 
 
 def test_impact_without_a_real_quote_does_not_count():
     extracted = facts(
-        effect="data_loss_or_security",
+        effect="security_breach",
         evidence=[BAD_QUOTE, QuotedEvidence(quote="since v2", supports="cause")],
     )
 
     assert _result(extracted).severity.value == "medium"
 
 
-def test_unknown_team_becomes_the_fallback_with_a_question():
-    result = _result(team_id="rockstars")
+@pytest.mark.parametrize("team_id", ["rockstars", "", None])
+def test_no_team_is_better_than_a_made_up_one(team_id):
+    result = _result(team_id=team_id)
 
-    assert result.team.id == "triage"
+    assert result.team is None
     assert "Which team" in result.open_questions[-1]
 
 

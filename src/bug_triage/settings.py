@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from bug_triage.triage.models import Team
-from bug_triage.triage.policy import DEFAULT_TEAMS, with_fallback_team
+from bug_triage.triage.policy import DEFAULT_TEAMS
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,5 +64,4 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
 
 
 def _read_teams(path: Path) -> tuple[Team, ...]:
-    teams = tuple(Team(**item) for item in json.loads(path.read_text("utf-8")))
-    return with_fallback_team(teams)
+    return tuple(Team(**item) for item in json.loads(path.read_text("utf-8")))

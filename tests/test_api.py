@@ -3,7 +3,7 @@
 import dataclasses
 
 import pytest
-from fakes import FACTS, OUTAGE, REPORT, BlockingModel, ScriptedModel
+from fakes import FACTS, OUTAGE, REPORT, BlockingModel, ScriptedModel, assessment
 
 from bug_triage.adapters.sqlite_store import SqliteStore
 
@@ -172,6 +172,18 @@ def test_approve_with_corrections(api, ready):
     assert api.get(body["id"]) == body
 
 
+def test_a_missing_team_is_null_and_a_person_can_set_it(start_api):
+    api = start_api(ScriptedModel(assessments=[assessment(team_id=None)]))
+    ready = api.finished(api.submit(REPORT).json())
+    assert ready["result"]["team"] is None
+    assert api.client.get("/api/v1/triages").json()["items"][0]["team"] is None
+
+    body = api.review(ready, "approve", corrections={"team": "search"}).json()
+
+    assert body["result"]["team"] == {"id": "search", "name": "Search"}
+    assert body["result"]["corrected_fields"] == ["team"]
+
+
 def test_reject(api, ready):
     body = api.review(ready, "reject", feedback="Not a bug.").json()
 
@@ -275,7 +287,7 @@ def test_list_pages_through_everything_newest_first(api):
         "updated_at",
     }  # fmt: skip
     assert page["items"][0]["severity"] == "high"
-    assert page["items"][0]["team"] == {"id": "accounts", "name": "Accounts"}
+    assert page["items"][0]["team"] == {"id": "identity", "name": "Identity"}
 
 
 def test_list_by_status_and_before_there_is_a_result(start_api):

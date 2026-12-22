@@ -1,8 +1,8 @@
 """Written rules that code applies, so the model cannot bend them.
 
-The model only reports facts (how bad, how many people, where). Which severity
-follows from those facts is decided by SEVERITY_RULES: the first rule that
-matches wins.
+The model only reports facts: what happened, to how many people, and whether
+there is a way around it. Which severity follows from those facts is decided by
+SEVERITY_RULES, where the first rule that matches wins.
 """
 
 from dataclasses import dataclass
@@ -11,104 +11,79 @@ from typing import Literal
 from bug_triage.triage.models import Severity, SeverityValue, Team
 
 Effect = Literal[
-    "data_loss_or_security",
-    "core_function_broken",
+    "security_breach",
+    "data_lost",
+    "core_flow_broken",
     "other_function_broken",
     "minor",
     "unknown",
 ]
-Scope = Literal["everyone", "many", "few", "unknown"]
-Environment = Literal["production", "not_production", "unknown"]
+Scope = Literal["most_users", "some_users", "unknown"]
 Workaround = Literal["yes", "no", "unknown"]
+
+CORE_FLOWS = "sign in, search, checkout, payment and orders"
 
 
 @dataclass(frozen=True)
 class ImpactFacts:
     effect: Effect
     scope: Scope
-    environment: Environment
     workaround: Workaround
 
 
 @dataclass(frozen=True)
 class SeverityRule:
-    """Matches when every condition that is set contains the reported fact."""
+    """Matches the effect, and the scope and workaround where they are set."""
 
     severity: SeverityValue
     reason: str
-    effect: tuple[Effect, ...] = ()
-    scope: tuple[Scope, ...] = ()
-    environment: tuple[Environment, ...] = ()
-    workaround: tuple[Workaround, ...] = ()
+    effect: Effect
+    scope: Scope | None = None
+    workaround: Workaround | None = None
 
     def matches(self, facts: ImpactFacts) -> bool:
         return (
-            (not self.effect or facts.effect in self.effect)
-            and (not self.scope or facts.scope in self.scope)
-            and (not self.environment or facts.environment in self.environment)
-            and (not self.workaround or facts.workaround in self.workaround)
+            facts.effect == self.effect
+            and self.scope in (None, facts.scope)
+            and self.workaround in (None, facts.workaround)
         )
 
 
 SEVERITY_RULES = (
-    SeverityRule(
-        "low",
-        "The problem is cosmetic or a small inconvenience.",
-        effect=("minor",),
-    ),
-    SeverityRule(
-        "medium",
-        "The impact is not clear from the report, so a person should judge it.",
-        effect=("unknown",),
-    ),
-    SeverityRule(
-        "medium",
-        "Something is broken, but only outside production.",
-        environment=("not_production",),
-    ),
+    SeverityRule("critical", "This is a security breach.", "security_breach"),
+    SeverityRule("critical", "Data is lost for most users.", "data_lost", "most_users"),
     SeverityRule(
         "critical",
-        "Data is lost or exposed.",
-        effect=("data_loss_or_security",),
+        "A core flow is broken for most users.",
+        "core_flow_broken",
+        "most_users",
     ),
+    SeverityRule("high", "Data is lost, but not for most users.", "data_lost"),
+    SeverityRule("high", "A core flow is broken for some users.", "core_flow_broken"),
     SeverityRule(
-        "critical",
-        "A core function is broken for everyone.",
-        effect=("core_function_broken",),
-        scope=("everyone",),
+        "medium",
+        "Something is broken, but there is a workaround.",
+        "other_function_broken",
+        workaround="yes",
     ),
     SeverityRule(
         "medium",
-        "A core function is broken for a few people, and there is a workaround.",
-        effect=("core_function_broken",),
-        scope=("few",),
-        workaround=("yes",),
+        "Something is broken outside the core flows.",
+        "other_function_broken",
     ),
-    SeverityRule(
-        "high",
-        "A core function is broken for some users.",
-        effect=("core_function_broken",),
-    ),
-    SeverityRule(
-        "high",
-        "A function is broken for many people, and there is no workaround.",
-        effect=("other_function_broken",),
-        scope=("everyone", "many"),
-        workaround=("no",),
-    ),
+    SeverityRule("low", "The problem is cosmetic or minor.", "minor"),
     SeverityRule(
         "medium",
-        "A function that is not a core one is broken.",
-        effect=("other_function_broken",),
+        "The report does not show the impact, so a person should judge it.",
+        "unknown",
     ),
 )
 
 SEVERITY_DESCRIPTIONS: dict[SeverityValue, str] = {
-    "critical": "Data is lost or exposed, or a core function is broken for everyone.",
-    "high": "A core function is broken for some users, or another function is "
-    "broken for many with no workaround.",
-    "medium": "Something is broken with limited reach, or the impact is not clear.",
-    "low": "Cosmetic, or a small inconvenience.",
+    "critical": "A core flow or data is lost for most users, or a security breach.",
+    "high": "A core flow is broken for some users.",
+    "medium": "Something is broken, but there is a workaround or it is not a core flow.",
+    "low": "Cosmetic or minor.",
 }
 
 
@@ -118,43 +93,55 @@ def decide_severity(facts: ImpactFacts) -> Severity:
     return Severity(value=rule.severity, reason=rule.reason)
 
 
-FALLBACK_TEAM = Team(
-    id="triage",
-    name="Triage desk",
-    description="Takes reports that no other team clearly owns.",
-)
-
+# The teams a bug can go to. TEAMS_FILE replaces this list.
 DEFAULT_TEAMS = (
     Team(
         id="payments",
         name="Payments",
-        description="Checkout, orders, refunds and payment providers.",
+        description="Checkout, charges, refunds and payment providers.",
     ),
     Team(
-        id="accounts",
-        name="Accounts",
-        description="Sign-up, login, passwords, sessions and permissions.",
+        id="identity",
+        name="Identity",
+        description="Sign-up, sign in, passwords, sessions and permissions.",
     ),
     Team(
-        id="web",
-        name="Web",
-        description="Pages, layout and anything that goes wrong in the browser.",
+        id="storefront",
+        name="Storefront",
+        description="The website: pages, layout, cart and browser problems.",
+    ),
+    Team(
+        id="mobile",
+        name="Mobile",
+        description="The iOS and Android apps.",
+    ),
+    Team(
+        id="orders",
+        name="Orders",
+        description="Placed orders, order history, shipping and returns.",
+    ),
+    Team(
+        id="search",
+        name="Search",
+        description="Search results, filters, ranking and the search index.",
+    ),
+    Team(
+        id="notifications",
+        name="Notifications",
+        description="Emails, text messages and push messages.",
+    ),
+    Team(
+        id="data",
+        name="Data",
+        description="Reports, exports, analytics and data pipelines.",
     ),
     Team(
         id="platform",
         name="Platform",
         description="Servers, databases, queues, deployments and networking.",
     ),
-    FALLBACK_TEAM,
 )
 
 
-def with_fallback_team(teams: tuple[Team, ...]) -> tuple[Team, ...]:
-    """Make sure there is always a team to fall back on."""
-    if any(team.id == FALLBACK_TEAM.id for team in teams):
-        return teams
-    return (*teams, FALLBACK_TEAM)
-
-
-def find_team(teams: tuple[Team, ...], team_id: str) -> Team | None:
+def find_team(teams: tuple[Team, ...], team_id: str | None) -> Team | None:
     return next((team for team in teams if team.id == team_id), None)

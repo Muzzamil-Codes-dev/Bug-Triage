@@ -12,9 +12,8 @@ REPORT = "Login returns HTTP 500 since v2. Many customers cannot log in."
 FACTS = ExtractedFacts(
     title="Login fails",
     summary="Customers cannot log in since v2.",
-    effect="core_function_broken",
-    scope="many",
-    environment="production",
+    effect="core_flow_broken",
+    scope="some_users",
     workaround="unknown",
     evidence=[
         QuotedEvidence(quote="Many customers cannot log in.", supports="impact"),
@@ -25,7 +24,7 @@ FACTS = ExtractedFacts(
 BAD_QUOTE = QuotedEvidence(quote="Datadog shows 9,412 failures", supports="impact")
 
 ASSESSMENT = Assessment(
-    team_id="accounts",
+    team_id="identity",
     components=["login"],
     causes=[Cause(text="The v2 release broke login.", evidence_ids=["e2"])],
     actions=["Roll back v2."],

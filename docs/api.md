@@ -33,8 +33,8 @@ the address to poll.
   "status": "queued",
   "version": 1,
   "report": "Checkout fails with HTTP 500 for many customers.\nService: shop-api\nRecent changes: v2.14 moved the timeout setting.",
-  "created_at": "2026-12-22T12:19:51Z",
-  "updated_at": "2026-12-22T12:19:51Z",
+  "created_at": "2026-12-22T12:21:43Z",
+  "updated_at": "2026-12-22T12:21:43Z",
   "steps": [
     {"name": "extract", "status": "pending"},
     {"name": "duplicates", "status": "pending"},
@@ -66,8 +66,8 @@ Status `200`.
   "status": "awaiting_review",
   "version": 3,
   "report": "Checkout fails with HTTP 500 for many customers.\nService: shop-api\nRecent changes: v2.14 moved the timeout setting.",
-  "created_at": "2026-12-22T12:19:51Z",
-  "updated_at": "2026-12-22T12:19:52Z",
+  "created_at": "2026-12-22T12:21:43Z",
+  "updated_at": "2026-12-22T12:21:44Z",
   "steps": [
     {"name": "extract", "status": "done"},
     {"name": "duplicates", "status": "done"},
@@ -77,7 +77,7 @@ Status `200`.
   "result": {
     "title": "Checkout fails with HTTP 500 for many customers.",
     "summary": "Checkout fails with HTTP 500 for many customers.",
-    "severity": {"value": "high", "reason": "A core function is broken for some users."},
+    "severity": {"value": "high", "reason": "A core flow is broken for some users."},
     "team": {"id": "payments", "name": "Payments"},
     "components": [
       "shop-api"
@@ -115,6 +115,8 @@ Status `200`.
 - `start` and `end` count Unicode code points in `report`, and `end` is
   exclusive. In JavaScript that is `Array.from(report).slice(start, end).join("")`.
 - `dropped_evidence` is the number of quotes that were not in the report.
+- `team` is null when the report does not show who owns the problem. An open
+  question then asks for it.
 - `error` is only set when the status is `failed`.
 
 ## List triages
@@ -138,8 +140,8 @@ Status `200`.
       "title": "Checkout fails with HTTP 500 for many customers.",
       "severity": "high",
       "team": {"id": "payments", "name": "Payments"},
-      "created_at": "2026-12-22T12:19:51Z",
-      "updated_at": "2026-12-22T12:19:52Z"
+      "created_at": "2026-12-22T12:21:43Z",
+      "updated_at": "2026-12-22T12:21:44Z"
     }
   ],
   "next_cursor": null
@@ -170,7 +172,7 @@ Status `201`. The answer is the whole triage, with these parts changed:
       "feedback": null,
       "corrections": {"severity": "critical", "team": null, "components": null},
       "version": 3,
-      "created_at": "2026-12-22T12:19:52Z"
+      "created_at": "2026-12-22T12:21:44Z"
     }
   ]
 }
@@ -229,17 +231,21 @@ Status `200`.
 ```json
 {
   "severities": [
-    {"value": "critical", "description": "Data is lost or exposed, or a core function is broken for everyone."},
-    {"value": "high", "description": "A core function is broken for some users, or another function is broken for many with no workaround."},
-    {"value": "medium", "description": "Something is broken with limited reach, or the impact is not clear."},
-    {"value": "low", "description": "Cosmetic, or a small inconvenience."}
+    {"value": "critical", "description": "A core flow or data is lost for most users, or a security breach."},
+    {"value": "high", "description": "A core flow is broken for some users."},
+    {"value": "medium", "description": "Something is broken, but there is a workaround or it is not a core flow."},
+    {"value": "low", "description": "Cosmetic or minor."}
   ],
   "teams": [
-    {"id": "payments", "name": "Payments", "description": "Checkout, orders, refunds and payment providers."},
-    {"id": "accounts", "name": "Accounts", "description": "Sign-up, login, passwords, sessions and permissions."},
-    {"id": "web", "name": "Web", "description": "Pages, layout and anything that goes wrong in the browser."},
-    {"id": "platform", "name": "Platform", "description": "Servers, databases, queues, deployments and networking."},
-    {"id": "triage", "name": "Triage desk", "description": "Takes reports that no other team clearly owns."}
+    {"id": "payments", "name": "Payments", "description": "Checkout, charges, refunds and payment providers."},
+    {"id": "identity", "name": "Identity", "description": "Sign-up, sign in, passwords, sessions and permissions."},
+    {"id": "storefront", "name": "Storefront", "description": "The website: pages, layout, cart and browser problems."},
+    {"id": "mobile", "name": "Mobile", "description": "The iOS and Android apps."},
+    {"id": "orders", "name": "Orders", "description": "Placed orders, order history, shipping and returns."},
+    {"id": "search", "name": "Search", "description": "Search results, filters, ranking and the search index."},
+    {"id": "notifications", "name": "Notifications", "description": "Emails, text messages and push messages."},
+    {"id": "data", "name": "Data", "description": "Reports, exports, analytics and data pipelines."},
+    {"id": "platform", "name": "Platform", "description": "Servers, databases, queues, deployments and networking."}
   ],
   "max_report_chars": 20000,
   "demo": true
@@ -316,14 +322,33 @@ start and can be retried. Run only one server process per database.
 2. **duplicates**: finds nothing yet, because there is no search.
 3. **assess**: one model call suggests the team, components, causes and next
    steps. It only sees quotes that passed the lookup.
-4. **check**: code removes causes without evidence, keeps the team to the
-   configured list, and applies the severity table in
+4. **check**: code removes causes without evidence, accepts only a
+   configured team, and applies the severity table in
    `src/bug_triage/triage/policy.py`.
 
 That makes 2 model calls, or 3 when a quote had to be tried again. Code stops a
 run that asks for more than 4. When a call does not get through, the OpenAI SDK
 repeats the HTTP request at most 2 times, so the number of requests can be
 higher than the number of calls.
+
+## Severity
+
+The model only reports facts. The first line that fits decides:
+
+| Severity | Facts |
+|---|---|
+| critical | A security breach, or data lost or a core flow broken for most users |
+| high | Data lost or a core flow broken for some users, or for an unknown number |
+| medium | Something else is broken, with or without a workaround |
+| low | Cosmetic or minor |
+| medium | The report has no quote that shows the impact, so a person should judge |
+
+The core flows are sign in, search, checkout, payment and orders.
+
+## Teams
+
+The default list is in `src/bug_triage/triage/policy.py`. To use your own, set
+`TEAMS_FILE` to a JSON file with a list of `id`, `name` and `description`.
 
 ## Secrets in reports
 
