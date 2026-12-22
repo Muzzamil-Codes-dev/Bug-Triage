@@ -5,10 +5,20 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from bug_triage.triage import prompts
-from bug_triage.triage.answers import Assessment, ExtractedFacts
+from bug_triage.triage.answers import Assessment, DuplicateMatches, ExtractedFacts
 from bug_triage.triage.checks import CheckedFacts, build_result, check_quotes
-from bug_triage.triage.models import Duplicate, StepName, Team, TriageResult
+from bug_triage.triage.models import (
+    Duplicate,
+    StepName,
+    Team,
+    Triage,
+    TriageResult,
+)
 from bug_triage.triage.ports import ModelClient
+from bug_triage.triage.similar import keep_close, search_words
+
+# Enough of an older report to compare with, without paying for all of it.
+MAX_CANDIDATE_CHARS = 1500
 
 
 @dataclass(frozen=True)
@@ -24,14 +34,18 @@ def run_steps(
     job: Job,
     model: ModelClient,
     teams: tuple[Team, ...],
+    search: Callable[[list[str]], list[Triage]],
     on_step: Callable[[StepName], None],
 ) -> TriageResult:
-    """Run every step. `on_step` is called just before each one starts."""
+    """Run every step. `on_step` is called just before each one starts.
+
+    `search` finds past triages that contain any of the given words.
+    """
     on_step("extract")
     checked = extract(job, model)
 
     on_step("duplicates")
-    duplicates = find_duplicates(checked.facts)
+    duplicates = find_duplicates(job, checked, search, model)
 
     on_step("assess")
     assessment = assess(job, checked, teams, model)
@@ -58,9 +72,40 @@ def _extract_once(data: dict[str, str], report: str, model: ModelClient) -> Chec
     return check_quotes(report, reply.answer)
 
 
-def find_duplicates(facts: ExtractedFacts) -> list[Duplicate]:
-    """There is no search over past reports yet, so none are ever found."""
-    return []
+def find_duplicates(
+    job: Job,
+    checked: CheckedFacts,
+    search: Callable[[list[str]], list[Triage]],
+    model: ModelClient,
+) -> list[Duplicate]:
+    """Search past reports, then let the model choose among the few found."""
+    words = search_words(checked)
+    candidates = {
+        triage.id: triage for triage in keep_close(words, search(words)) if triage.result
+    }
+    if not candidates:
+        return []
+
+    data = _shared_data(job)
+    data["candidates"] = _to_json(
+        [
+            {
+                "id": triage.id,
+                "title": triage.result.title,
+                "summary": triage.result.summary,
+                "report": triage.report[:MAX_CANDIDATE_CHARS],
+            }
+            for triage in candidates.values()
+        ]
+    )
+    answer = model.ask(prompts.DUPLICATES, data, DuplicateMatches).answer
+    # Only ids that were offered count, and each one only once.
+    reasons = {match.id: match.reason for match in answer.matches}
+    return [
+        Duplicate(id=id, title=triage.result.title, reason=reasons[id])
+        for id, triage in candidates.items()
+        if id in reasons
+    ]
 
 
 def assess(

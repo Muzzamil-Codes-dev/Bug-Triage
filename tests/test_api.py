@@ -5,6 +5,7 @@ import dataclasses
 import pytest
 from fakes import FACTS, OUTAGE, REPORT, BlockingModel, ScriptedModel, assessment
 
+from bug_triage.adapters.demo_model import DemoModel
 from bug_triage.adapters.sqlite_store import SqliteStore
 
 TRIAGE_KEYS = {
@@ -323,6 +324,25 @@ def test_options(api, start_api, settings):
 
     demo = start_api(None, dataclasses.replace(settings, demo=True))
     assert demo.client.get("/api/v1/options").json()["demo"] is True
+
+
+def test_the_same_problem_twice_is_a_duplicate_but_not_of_a_rejected_one(
+    start_api, settings
+):
+    api = start_api(DemoModel(delay_seconds=0))
+    text = "Checkout fails with HTTP 500 for many customers after the deploy."
+    first = api.finished(api.submit(text).json())
+    other = api.finished(api.submit("The export button is grey on my phone.").json())
+    second = api.finished(api.submit(f"{text} Please help.").json())
+
+    assert other["result"]["duplicates"] == []
+    assert [item["id"] for item in second["result"]["duplicates"]] == [first["id"]]
+    assert second["result"]["duplicates"][0]["title"] == first["result"]["title"]
+
+    api.review(first, "reject")
+    api.review(second, "reject")
+    third = api.finished(api.submit(text).json())
+    assert third["result"]["duplicates"] == []
 
 
 def test_unexpected_errors_are_problems_too(api, monkeypatch):

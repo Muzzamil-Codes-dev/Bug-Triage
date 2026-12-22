@@ -11,7 +11,13 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
-from bug_triage.triage.answers import Assessment, ExtractedFacts, QuotedEvidence
+from bug_triage.triage.answers import (
+    Assessment,
+    DuplicateMatch,
+    DuplicateMatches,
+    ExtractedFacts,
+    QuotedEvidence,
+)
 from bug_triage.triage.models import Cause, Supports
 from bug_triage.triage.policy import Effect, Scope, Workaround
 from bug_triage.triage.ports import ModelReply
@@ -54,7 +60,11 @@ class DemoModel:
         answer_type: type[Answer],
     ) -> ModelReply[Answer]:
         time.sleep(self._delay_seconds)
-        answers = {ExtractedFacts: _extract, Assessment: _assess}
+        answers = {
+            ExtractedFacts: _extract,
+            DuplicateMatches: _match_duplicates,
+            Assessment: _assess,
+        }
         return ModelReply(answers[answer_type](data))
 
 
@@ -129,6 +139,18 @@ def _workaround(report: str) -> Workaround:
     if _has(r"no workaround", report):
         return "no"
     return "yes" if _has(r"workaround|still (save|work)", report) else "unknown"
+
+
+def _match_duplicates(data: Mapping[str, str]) -> DuplicateMatches:
+    """Choose candidates whose title is mostly made of words from this report."""
+    words = set(re.findall(r"\w+", data["report"].lower()))
+    matches = []
+    for candidate in json.loads(data["candidates"]):
+        title = set(re.findall(r"\w+", candidate["title"].lower()))
+        if title and len(title & words) / len(title) >= 0.8:
+            reason = "Most words of its title are also in this report."
+            matches.append(DuplicateMatch(id=candidate["id"], reason=reason))
+    return DuplicateMatches(matches=matches)
 
 
 def _assess(data: Mapping[str, str]) -> Assessment:

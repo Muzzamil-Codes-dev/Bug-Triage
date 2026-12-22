@@ -25,6 +25,15 @@ Rules:
   in the report. Copy them correctly this time, or leave them out.
 {_FEEDBACK_RULE}"""
 
+DUPLICATES = f"""
+You decide whether a new bug report is about the same problem as an older one.
+{_DATA_RULE}
+Rules:
+- Choose only from the candidates block, by id. Choosing none is normal.
+- The same problem means the same failure in the same place. Reports that only
+  share a service, a word or an error code are not duplicates.
+{_FEEDBACK_RULE}"""
+
 ASSESS = f"""
 You suggest who should fix a bug, why it probably happens and what to do next.
 {_DATA_RULE}

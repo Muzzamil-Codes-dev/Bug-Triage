@@ -38,6 +38,7 @@ from bug_triage.triage.models import (
 from bug_triage.triage.policy import find_team
 from bug_triage.triage.ports import ModelClient, ModelReply, TriageStore
 from bug_triage.triage.redaction import hide_secrets
+from bug_triage.triage.similar import MAX_CANDIDATES
 from bug_triage.triage.steps import Job, run_steps
 
 logger = logging.getLogger("bug_triage")
@@ -203,9 +204,12 @@ class TriageService:
                 triage_id, running.version, _steps_at(name, "running"), _now()
             )
 
+        def search(words: list[str]) -> list[Triage]:
+            return self._store.find_similar(words, triage_id, MAX_CANDIDATES)
+
         try:
             model = _LimitedModel(self._model, triage_id, self._stopping)
-            result = run_steps(_job(running), model, self._teams, on_step)
+            result = run_steps(_job(running), model, self._teams, search, on_step)
         except Exception as error:  # noqa: BLE001 - a run must always end
             self._move(
                 running,

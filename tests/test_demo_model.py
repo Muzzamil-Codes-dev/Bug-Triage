@@ -28,7 +28,7 @@ ODD_REPORTS = [
 def _run(report, **job):
     report = hide_secrets(report)
     model = DemoModel(delay_seconds=0)
-    return run_steps(Job(report, **job), model, DEFAULT_TEAMS, lambda name: None)
+    return run_steps(Job(report, **job), model, DEFAULT_TEAMS, lambda words: [], lambda name: None)
 
 
 @pytest.mark.parametrize("report", SAMPLES + ODD_REPORTS)

@@ -9,7 +9,7 @@ import pytest
 from fakes import FACTS
 
 from bug_triage.adapters.openai_model import OpenAIModel, as_blocks
-from bug_triage.triage.answers import Assessment, ExtractedFacts
+from bug_triage.triage.answers import Assessment, DuplicateMatches, ExtractedFacts
 from bug_triage.triage.errors import RunFailed
 
 
@@ -88,7 +88,7 @@ def test_a_good_answer_is_parsed_with_its_token_counts(provider):
     assert "It broke." in request["messages"][1]["content"]
 
 
-@pytest.mark.parametrize("answer_type", [ExtractedFacts, Assessment])
+@pytest.mark.parametrize("answer_type", [ExtractedFacts, DuplicateMatches, Assessment])
 def test_schemas_are_closed_as_strict_mode_requires(provider, answer_type):
     # The canned answer only fits one of the types. Only the request matters.
     with suppress(RunFailed):
