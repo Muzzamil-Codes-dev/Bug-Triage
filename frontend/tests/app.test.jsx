@@ -133,6 +133,24 @@ describe("review", () => {
     expect(screen.getByText("Corrected by a reviewer.")).toBeTruthy();
   });
 
+  it("says so when no team could be told, and lets the reviewer pick one", async () => {
+    const { calls, user } = openTriage("It is slow");
+    await screen.findByText(/does not say enough to tell which team/);
+    await user.click(await button("Change the team or parts"));
+    await user.selectOptions(screen.getByLabelText("Which team should take it?"), "web");
+    await user.click(await button("Approve with changes"));
+
+    await screen.findByText(/This one belongs to Web/);
+    expect(reviewsIn(calls)[0].body.corrections).toEqual({ team: "web" });
+  });
+
+  it("can be approved without a team", async () => {
+    const { calls, user } = openTriage("It is slow");
+    await user.click(await button("Approve"));
+    await screen.findByText(/No team has been picked/);
+    expect(reviewsIn(calls)[0].body.corrections).toBeNull();
+  });
+
   it("needs a note to send it back, then works on it again", async () => {
     const { calls, user } = openTriage(CHECKOUT);
     await user.click(await button("Send back"));

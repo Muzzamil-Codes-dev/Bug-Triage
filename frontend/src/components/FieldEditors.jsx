@@ -32,8 +32,13 @@ export function TeamEditor({ teams, value, onChange }) {
   return (
     <div className="editor">
       <label htmlFor={id}>Which team should take it?</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-        {!chosen && <option value={value}>{value}</option>}
+      <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value)}>
+        {value === null && (
+          <option value="" disabled>
+            Pick a team
+          </option>
+        )}
+        {value !== null && !chosen && <option value={value}>{value}</option>}
         {teams.map((team) => (
           <option key={team.id} value={team.id}>
             {team.name}

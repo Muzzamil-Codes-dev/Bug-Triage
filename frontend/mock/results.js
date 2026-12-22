@@ -92,7 +92,7 @@ function fallback(report) {
     title: Array.from(firstLine).slice(0, 80).join(""),
     summary: "The report describes a problem, but leaves out most of the details.",
     severity: { value: "medium", reason: "Something is broken, but the report does not say how many people it affects." },
-    team: "platform",
+    team: null,
     components: [],
     causes: [],
     actions: ["Ask the reporter what they expected to happen and what they saw instead."],
@@ -119,7 +119,7 @@ export function makeResult(report, note) {
     title: canned.title,
     summary: canned.summary,
     severity: { ...canned.severity },
-    team: { id: team.id, name: team.name },
+    team: team ? { id: team.id, name: team.name } : null,
     components: canned.components,
     causes: canned.causes.map(({ text, quotes }) => ({
       text,

@@ -27,7 +27,10 @@ export function FailedBanner({ triage, headingRef, retrying, retryError, onRetry
 
 export function DecidedBanner({ triage, headingRef }) {
   const approved = triage.status === "approved";
-  const { result } = triage;
+  const { team } = triage.result;
+  const owner = team
+    ? `This one belongs to ${team.name}.`
+    : "No team has been picked for this one.";
   return (
     <section className="banner" data-tone={triage.status}>
       <h1 ref={headingRef} tabIndex={-1}>
@@ -35,7 +38,7 @@ export function DecidedBanner({ triage, headingRef }) {
       </h1>
       <p className="lead">
         {approved
-          ? `This one belongs to ${result.team.name}. Nobody has been messaged, so pass it on when you are ready.`
+          ? `${owner} Nobody has been messaged, so pass it on when you are ready.`
           : "No further work will happen on this triage."}
       </p>
       <div className="button-row">

@@ -7,7 +7,7 @@ export function changedFields(result, edits) {
   if (edits.severity && edits.severity !== result.severity.value) {
     changes.severity = edits.severity;
   }
-  if (edits.team && edits.team !== result.team.id) {
+  if (edits.team && edits.team !== result.team?.id) {
     changes.team = edits.team;
   }
   if (edits.components && !sameList(edits.components, result.components)) {

@@ -43,7 +43,7 @@ export default function Story({
   const pick = { selection, onSelect, onFindInReport };
 
   const severity = changes.severity ?? result.severity.value;
-  const teamId = changes.team ?? result.team.id;
+  const teamId = changes.team ?? result.team?.id ?? null;
   const team = options?.teams.find((item) => item.id === teamId) ?? result.team;
   const components = changes.components ?? result.components;
   const canEdit = editable && options !== null;
@@ -124,7 +124,14 @@ export default function Story({
           )
         }
       >
-        <p className="verdict">{team.name}</p>
+        {team ? (
+          <p className="verdict">{team.name}</p>
+        ) : (
+          <p>
+            The report does not say enough to tell which team should take this.
+            {canEdit && " If you know, you can pick one."}
+          </p>
+        )}
         <Provenance field="team" {...provenance} />
         {components.length > 0 ? (
           <>
