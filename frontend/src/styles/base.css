@@ -1,0 +1,535 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 1.5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--text-body) / 1.6 var(--font-body);
+}
+
+#root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-h1);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  font-size: var(--text-h2);
+}
+
+h3 {
+  font-size: 1.375rem;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--primary);
+  text-underline-offset: 0.2em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.lead {
+  color: var(--ink-soft);
+  font-size: var(--text-lead);
+  line-height: 1.5;
+}
+
+.quiet,
+.field-help {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.field-problem {
+  color: var(--danger);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10;
+  padding: 0.75rem 1.25rem;
+  border-radius: 99rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Blended light behind everything. Gradients, not blur filters: cheap to move. */
+.backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(70rem, 100%);
+  overflow: hidden;
+  opacity: 0.55;
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+
+.backdrop[data-page="home"] {
+  opacity: 1;
+}
+
+.backdrop i {
+  position: absolute;
+  width: max(60rem, 85vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+.backdrop i:nth-child(1) {
+  top: -34rem;
+  left: -22rem;
+  background: radial-gradient(closest-side, var(--blob-mint), transparent);
+}
+
+.backdrop i:nth-child(2) {
+  top: -26rem;
+  right: -20rem;
+  background: radial-gradient(closest-side, var(--blob-apricot), transparent);
+  animation-duration: 32s;
+}
+
+.backdrop i:nth-child(3) {
+  top: 2rem;
+  left: 22%;
+  background: radial-gradient(closest-side, var(--blob-guava), transparent);
+  animation-duration: 38s;
+}
+
+@keyframes drift {
+  to {
+    transform: translate(5rem, 3.5rem) scale(1.08);
+  }
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 1rem var(--gutter);
+}
+
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.site-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 99rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-header nav a:hover,
+.icon-button:hover {
+  background: var(--surface-soft);
+}
+
+.site-header nav a[aria-current] {
+  background: var(--surface);
+}
+
+.site-header .brand {
+  gap: 0.6rem;
+  margin-left: -0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand .ladybird {
+  width: 2.25rem;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.icon-button svg,
+.tag svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.site-footer {
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin: clamp(4rem, 10vw, 8rem) auto 0;
+  padding: 1.5rem var(--gutter) 2.5rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.demo-note {
+  width: fit-content;
+  max-width: min(46rem, calc(100% - 2 * var(--gutter)));
+  margin: 0 auto 0.5rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--mark);
+  color: var(--mark-ink);
+  font-size: var(--text-small);
+}
+
+.ladybird {
+  display: block;
+  width: 3rem;
+  height: auto;
+  overflow: visible;
+}
+
+.ladybird-shell {
+  fill: var(--guava);
+}
+
+.ladybird-dark {
+  fill: var(--ladybird-ink, light-dark(#14302c, #0b1716));
+}
+
+.ladybird-legs {
+  fill: none;
+  stroke: light-dark(#14302c, #93dfc7);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* A ladybird that stands somewhere between the start (0) and the end (1). */
+.walker {
+  position: relative;
+  left: calc(var(--walked) * (100% - 3rem));
+  transition: left var(--walk);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem 1.4rem;
+  border: 1.5px solid var(--field-line);
+  border-radius: 99rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background var(--quick),
+    border-color var(--quick),
+    transform var(--quick);
+}
+
+.button:hover {
+  border-color: var(--primary);
+  background: var(--surface-soft);
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.button.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.button.primary:hover {
+  background: var(--primary-strong);
+}
+
+.button.big {
+  min-height: 3.5rem;
+  padding-inline: 1.9rem;
+  font-size: 1.125rem;
+}
+
+.button.danger {
+  border-color: transparent;
+  background: var(--danger);
+  color: light-dark(#fff, #33090c);
+}
+
+.button.quiet-danger {
+  border-color: transparent;
+  background: none;
+  color: var(--danger);
+}
+
+.button.quiet-danger:hover {
+  background: var(--danger-soft);
+}
+
+.button[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.text-button,
+.evidence-toggle {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: var(--text-small);
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.text-button:hover,
+.evidence-toggle:hover {
+  text-decoration-thickness: 2px;
+}
+
+textarea,
+input[type="text"],
+select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+}
+
+textarea {
+  display: block;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+[aria-invalid] {
+  border-color: var(--danger);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+.notice {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--mark);
+  color: var(--mark-ink);
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone="error"] {
+  background: var(--danger-soft);
+  color: var(--ink);
+}
+
+.notice[data-tone="error"] strong {
+  color: var(--danger);
+}
+
+.message,
+.empty,
+.loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1.25rem;
+  min-height: 55vh;
+  text-align: center;
+}
+
+.message h1 {
+  max-width: 16ch;
+  font-size: clamp(2.25rem, 1.7rem + 2.5vw, 3.5rem);
+}
+
+.message p,
+.empty p {
+  max-width: 32rem;
+  color: var(--ink-soft);
+}
+
+.message .button-row {
+  justify-content: center;
+}
+
+.message > .ladybird {
+  width: 5rem;
+}
+
+.loading .ladybird {
+  animation: wander 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes wander {
+  from {
+    transform: translateX(-2.5rem);
+  }
+  to {
+    transform: translateX(2.5rem);
+  }
+}
+
+.report-text {
+  font: 0.875rem / 1.75 var(--font-report);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+mark {
+  padding: 0.12em 0;
+  border-radius: 0.2em;
+  background: var(--mark);
+  color: var(--mark-ink);
+  transition:
+    background 260ms ease-out,
+    color 260ms ease-out;
+}
+
+mark[data-active] {
+  background: var(--mark-on);
+  color: var(--mark-on-ink);
+}
+
+/* High contrast modes drop backgrounds, so the active words need a line too. */
+@media (forced-colors: active) {
+  mark[data-active] {
+    text-decoration: underline 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
