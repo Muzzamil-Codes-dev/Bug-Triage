@@ -26,6 +26,17 @@ CREATE TABLE IF NOT EXISTS triages (
     idempotency_key TEXT UNIQUE
 );
 CREATE INDEX IF NOT EXISTS triages_by_status ON triages (status, position);
+
+-- Full-text index. Its rowid is the position of the triage.
+CREATE VIRTUAL TABLE IF NOT EXISTS triage_search
+    USING fts5(title, summary, report, tokenize = 'porter unicode61');
+
+-- Index triages that were saved before this table existed.
+INSERT INTO triage_search (rowid, title, summary, report)
+    SELECT position, coalesce(result ->> 'title', ''),
+           coalesce(result ->> 'summary', ''), report
+    FROM triages
+    WHERE position NOT IN (SELECT rowid FROM triage_search);
 """
 
 # These columns hold JSON. The rest hold plain values.
@@ -42,6 +53,7 @@ class SqliteStore:
     def open(self) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
+            _require_full_text_search(db)
             # Lets people read while a run is saving its progress.
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript(SCHEMA)
@@ -57,10 +69,15 @@ class SqliteStore:
                 if row:
                     return _to_triage(row)
             _check_queue(db, max_waiting)
-            db.execute(
+            inserted = db.execute(
                 f"INSERT INTO triages ({', '.join(COLUMNS)}, idempotency_key) "
                 f"VALUES ({', '.join('?' for _ in COLUMNS)}, ?)",
                 (*_to_row(triage).values(), idempotency_key),
+            )
+            db.execute(
+                "INSERT INTO triage_search (rowid, title, summary, report) "
+                "VALUES (?, '', '', ?)",
+                (inserted.lastrowid, triage.report),
             )
         return triage
 
@@ -86,6 +103,26 @@ class SqliteStore:
             ).fetchall()
         return [_to_triage(row) for row in rows]
 
+    def find_similar(self, words: list[str], exclude_id: str, limit: int) -> list[Triage]:
+        if not words:
+            return []
+        # A quoted string is plain text to FTS5, so words from a report such as
+        # NOT, or a stray quote mark, cannot act as search operators.
+        query = " OR ".join('"' + word.replace('"', '""') + '"' for word in words)
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT triages.*
+                FROM triage_search JOIN triages ON position = triage_search.rowid
+                WHERE triage_search MATCH ?
+                  AND id != ? AND status != 'rejected' AND triages.result IS NOT NULL
+                ORDER BY bm25(triage_search, 3.0, 2.0, 1.0)
+                LIMIT ?
+                """,
+                (query, exclude_id, limit),
+            ).fetchall()
+        return [_to_triage(row) for row in rows]
+
     def save(
         self, triage: Triage, expected_version: int, max_waiting: int | None = None
     ) -> bool:
@@ -105,7 +142,15 @@ class SqliteStore:
                 """,
                 {**row, "expected_version": expected_version},
             )
-            return updated.rowcount == 1
+            if updated.rowcount == 0:
+                return False
+            if triage.result:
+                db.execute(
+                    "UPDATE triage_search SET title = ?, summary = ? WHERE rowid = "
+                    "(SELECT position FROM triages WHERE id = ?)",
+                    (triage.result.title, triage.result.summary, triage.id),
+                )
+            return True
 
     def save_steps(
         self, triage_id: str, version: int, steps: list[Step], updated_at: datetime
@@ -146,6 +191,16 @@ class SqliteStore:
                 db.execute("ROLLBACK")
                 raise
             db.execute("COMMIT")
+
+
+def _require_full_text_search(db: sqlite3.Connection) -> None:
+    """Some builds of SQLite leave FTS5 out. Say so instead of failing later."""
+    enabled = db.execute("SELECT sqlite_compileoption_used('ENABLE_FTS5')").fetchone()[0]
+    if not enabled:
+        raise RuntimeError(
+            "This Python has a SQLite without FTS5, which the duplicate search "
+            "needs. Install Python with `uv python install` and try again."
+        )
 
 
 def _check_queue(db: sqlite3.Connection, max_waiting: int) -> None:
