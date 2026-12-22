@@ -1,0 +1,16 @@
+# Team names the app may return, grouped under the names the labels use.
+#
+# Names are compared after lowercasing and removing punctuation and the words
+# "team", "squad" and "engineering". A name that is not listed counts as wrong
+# and is printed in the report, so a missing entry is easy to notice.
+# Any change here applies to every version, so re-score all saved results after it.
+
+payments = ["payments", "payment", "checkout", "billing", "payments service", "checkout and payments"]
+identity = ["identity", "auth", "authentication", "accounts", "account", "login", "identity and access", "auth api", "security and identity"]
+storefront = ["storefront", "web", "frontend", "front end", "ui", "web frontend", "web storefront"]
+mobile = ["mobile", "android", "ios", "mobile app", "mobile apps"]
+orders = ["orders", "order", "fulfilment", "fulfillment", "order management", "logistics", "shipping"]
+search = ["search", "catalog", "catalogue", "discovery", "search and catalogue"]
+notifications = ["notifications", "notification", "email", "messaging"]
+data = ["data", "analytics", "reporting", "data platform", "data and reporting"]
+platform = ["platform", "infrastructure", "infra", "devops", "sre", "operations", "site reliability"]
