@@ -15,7 +15,7 @@ export default function SiteHeader({ routeName }) {
         </Link>
         {routeName !== "home" && (
           <Link to="/" className="nav-new">
-            New report
+            New<span className="wide-only">&nbsp;report</span>
           </Link>
         )}
         <ThemeToggle />

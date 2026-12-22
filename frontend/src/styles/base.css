@@ -240,6 +240,19 @@ summary {
   width: 2.25rem;
 }
 
+@media (max-width: 479px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+/* The link keeps its spoken name when only the ladybird fits. */
+@media (max-width: 359px) {
+  .brand span {
+    display: none;
+  }
+}
+
 .icon-button {
   display: grid;
   place-items: center;
@@ -291,7 +304,11 @@ summary {
 }
 
 .ladybird-dark {
-  fill: var(--ladybird-ink, light-dark(#14302c, #0b1716));
+  fill: light-dark(#14302c, #0b1716);
+}
+
+.ladybird-head {
+  fill: light-dark(#14302c, #93dfc7);
 }
 
 .ladybird-legs {
@@ -408,6 +425,15 @@ select {
   border: 1.5px solid var(--field-line);
   border-radius: var(--radius-field);
   background: var(--surface);
+}
+
+select {
+  appearance: none;
+  padding-right: 3rem;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 1.45rem center / 0.4rem 0.4rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 1.05rem center / 0.4rem 0.4rem no-repeat,
+    var(--surface);
 }
 
 textarea {

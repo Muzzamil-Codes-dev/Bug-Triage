@@ -43,6 +43,9 @@ export default function Story({
   const pick = { selection, onSelect, onFindInReport };
 
   const severity = changes.severity ?? result.severity.value;
+  // The written reason explains the original urgency, not a corrected one.
+  const severityWasCorrected =
+    "severity" in changes || result.corrected_fields.includes("severity");
   const teamId = changes.team ?? result.team?.id ?? null;
   const team = options?.teams.find((item) => item.id === teamId) ?? result.team;
   const components = changes.components ?? result.components;
@@ -89,7 +92,7 @@ export default function Story({
         <p className="verdict" data-severity={severity}>
           {SEVERITY_WORDS[severity] ?? severity}
         </p>
-        {!("severity" in changes) && <p>{result.severity.reason}</p>}
+        {!severityWasCorrected && <p>{result.severity.reason}</p>}
         <Provenance field="severity" {...provenance} />
       </Finding>
 
