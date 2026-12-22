@@ -1,6 +1,7 @@
 export const SAMPLE_REPORTS = [
   {
-    label: "Checkout outage",
+    id: "checkout",
+    label: "A checkout that stopped taking orders",
     text: `Title: Checkout fails with HTTP 500 after v2.14 deploy
 
 Since this morning's deploy of v2.14 to production, customers clicking 'Place order' get an HTTP 500. About 30% of checkout attempts are failing according to the dashboard.
@@ -20,7 +21,8 @@ Steps to reproduce:
 Recent changes: v2.14 refactored PaymentGatewayClient to read the gateway timeout from a new config key payments.gateway.timeout.`,
   },
   {
-    label: "Login after password reset",
+    id: "login",
+    label: "A login that breaks after a reset",
     text: `Users who reset their password cannot log in afterwards. They see 'Something went wrong' and the request returns HTTP 500. Reported by 12 customers since yesterday.
 
 Service: auth-api
@@ -39,7 +41,8 @@ Steps:
 Recent changes: Password reset tokens were moved from Redis to Postgres last week.`,
   },
   {
-    label: "Minor UI glitch",
+    id: "button",
+    label: "A button hiding under the footer",
     text: `On the account settings page, the 'Save changes' button overlaps the footer on screens narrower than 360px, so part of the button can't be clicked. Changes still save if you scroll a bit. Seen on Chrome for Android, staging environment. Only affects small phones.`,
   },
 ];
