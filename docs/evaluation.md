@@ -140,7 +140,16 @@ uv run python -m evaluation.run app --version legacy --split dev \
   --app-url http://127.0.0.1:8181 --app-dir ../bug-triage-legacy --allow-paid-calls
 ```
 
-**5. Do the same with the new version**: `--version v1`, its own port and `--app-dir`, and an **empty database**, because old triages would show up as duplicates. Start it with the same `OPENAI_BASE_URL`, `OPENAI_API_BASE` and model, and with any response cache off. Its exact start command belongs to the new API and is not written here yet, because that version was not finished when this was.
+**5. Start the new version** from this checkout. The database must be a new file, because old triages would show up as duplicates:
+
+```bash
+read -rs OPENAI_API_KEY && export OPENAI_API_KEY   # paste the key, it stays hidden
+OPENAI_BASE_URL=http://127.0.0.1:8190/v1 OPENAI_MODEL=gpt-4o-mini \
+TRIAGE_DB="$(mktemp -d)/triages.sqlite" \
+  uv run --locked uvicorn --factory bug_triage.api.app:create_app --port 8182
+```
+
+Then repeat the command from step 4 with `--version v1 --app-url http://127.0.0.1:8182 --app-dir .`
 
 **6. Compare:**
 
@@ -183,7 +192,7 @@ The run stops at the first refused call. The report that was cut short is left o
 
 - Old calls: extract, plan, one per investigation, combine, check. Seven with three investigations and no revision, 18 with four investigations and all five revisions. The number of investigations has no cap in the code, so 18 is not a true maximum.
 - Old tokens: a rehearsal with the fake model gave about 1,510 input and 240 output tokens per call without revisions, and 1,900 and 225 with all revisions, at four bytes per token.
-- New version: calls come from its design, tokens are a guess. Rehearse it once it runs, and update `estimate.py`.
+- New version: a rehearsal with the fake model made 71 calls for the 18 dev reports, with about 990 input tokens per call including the report. The fake model invents its quotes, so every report took the longest path. Real answers will differ in length.
 
 Replace these with real counts after the first paid run.
 
@@ -193,7 +202,7 @@ Replace these with real counts after the first paid run.
 uv run pytest evaluation
 ```
 
-They use ports 8192 to 8196 on this machine and no real model. The normal `uv run pytest` does not include them, because `testpaths` in `pyproject.toml` lists only the app's tests.
+They use ports 8192 to 8196 on this machine and no real model. The normal `uv run pytest` includes them.
 
 ## Later: GitBugs for duplicates
 
