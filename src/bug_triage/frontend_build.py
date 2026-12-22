@@ -1,10 +1,12 @@
+"""Rebuild the React app when its source is newer than the last build."""
+
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
-# The application packages (api, graph, Models, prompts) and the React
-# frontend live at the project root, two levels above this file.
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from bug_triage.settings import PROJECT_ROOT
+
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 # Files whose changes require the frontend to be rebuilt.
@@ -12,7 +14,7 @@ SOURCE_FILES = ("index.html", "package.json", "vite.config.js")
 SOURCE_DIRS = ("src", "public")
 
 
-def _source_files(frontend_dir: Path):
+def _source_files(frontend_dir: Path) -> Iterator[Path]:
     for name in SOURCE_FILES:
         path = frontend_dir / name
         if path.is_file():
