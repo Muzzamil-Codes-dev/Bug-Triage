@@ -14,6 +14,8 @@ export default function Finding({
   selection,
   onSelect,
   onFindInReport,
+  action,
+  editor,
   children,
 }) {
   const quotesId = useId();
@@ -42,17 +44,20 @@ export default function Finding({
     >
       {title && <h2>{title}</h2>}
       {children}
-      {canOpen && (
-        <button
-          type="button"
-          className="evidence-toggle"
-          aria-expanded={isOpen}
-          aria-controls={quotesId}
-          onClick={toggle}
-        >
-          {isOpen ? "Hide the words behind this" : "Show the words behind this"}
-        </button>
-      )}
+      <div className="finding-actions">
+        {canOpen && (
+          <button
+            type="button"
+            className="evidence-toggle"
+            aria-expanded={isOpen}
+            aria-controls={quotesId}
+            onClick={toggle}
+          >
+            {isOpen ? "Hide the words behind this" : "Show the words behind this"}
+          </button>
+        )}
+        {action}
+      </div>
       <ul id={quotesId} className="quotes" hidden={!isOpen}>
         {evidence.map((item) => (
           <li key={item.id}>
@@ -70,6 +75,7 @@ export default function Finding({
           </li>
         ))}
       </ul>
+      {editor}
     </Tag>
   );
 }

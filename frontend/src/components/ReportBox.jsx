@@ -72,7 +72,7 @@ export default function ReportBox({ options, inputRef }) {
         id="report"
         ref={inputRef}
         value={report}
-        rows={7}
+        rows={5}
         placeholder="Paste the whole thing: messages, logs, steps, half sentences."
         aria-invalid={problem ? true : undefined}
         aria-describedby={problemId}

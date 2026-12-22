@@ -61,29 +61,69 @@ export default function Story({
         <p className="lead">{result.summary}</p>
       </Finding>
 
-      <Finding name="urgency" title="How urgent is it?" evidence={groups.urgency} {...pick}>
+      <Finding
+        name="urgency"
+        title="How urgent is it?"
+        evidence={groups.urgency}
+        {...pick}
+        action={
+          canEdit && (
+            <ChangeButton
+              what="the urgency"
+              isOpen={editing === "severity"}
+              onClick={() => toggleEditor("severity")}
+            />
+          )
+        }
+        editor={
+          canEdit &&
+          editing === "severity" && (
+            <SeverityEditor
+              severities={options.severities}
+              value={severity}
+              onChange={(value) => onEdit({ severity: value })}
+            />
+          )
+        }
+      >
         <p className="verdict" data-severity={severity}>
           {SEVERITY_WORDS[severity] ?? severity}
         </p>
         {!("severity" in changes) && <p>{result.severity.reason}</p>}
         <Provenance field="severity" {...provenance} />
-        {canEdit && (
-          <ChangeButton
-            what="the urgency"
-            isOpen={editing === "severity"}
-            onClick={() => toggleEditor("severity")}
-          />
-        )}
-        {canEdit && editing === "severity" && (
-          <SeverityEditor
-            severities={options.severities}
-            value={severity}
-            onChange={(value) => onEdit({ severity: value })}
-          />
-        )}
       </Finding>
 
-      <Finding name="owner" title="Who should take it?" evidence={groups.owner} {...pick}>
+      <Finding
+        name="owner"
+        title="Who should take it?"
+        evidence={groups.owner}
+        {...pick}
+        action={
+          canEdit && (
+            <ChangeButton
+              what="the team or parts"
+              isOpen={editing === "owner"}
+              onClick={() => toggleEditor("owner")}
+            />
+          )
+        }
+        editor={
+          canEdit &&
+          editing === "owner" && (
+            <>
+              <TeamEditor
+                teams={options.teams}
+                value={teamId}
+                onChange={(value) => onEdit({ team: value })}
+              />
+              <ComponentsEditor
+                value={components}
+                onChange={(value) => onEdit({ components: value })}
+              />
+            </>
+          )
+        }
+      >
         <p className="verdict">{team.name}</p>
         <Provenance field="team" {...provenance} />
         {components.length > 0 ? (
@@ -101,26 +141,6 @@ export default function Story({
           <p>The report does not say which part of the product is involved.</p>
         )}
         <Provenance field="components" {...provenance} />
-        {canEdit && (
-          <ChangeButton
-            what="the team or parts"
-            isOpen={editing === "owner"}
-            onClick={() => toggleEditor("owner")}
-          />
-        )}
-        {canEdit && editing === "owner" && (
-          <>
-            <TeamEditor
-              teams={options.teams}
-              value={teamId}
-              onChange={(value) => onEdit({ team: value })}
-            />
-            <ComponentsEditor
-              value={components}
-              onChange={(value) => onEdit({ components: value })}
-            />
-          </>
-        )}
       </Finding>
 
       <section className="chapter">

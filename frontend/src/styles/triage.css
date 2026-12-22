@@ -139,6 +139,16 @@
   background: var(--mark);
 }
 
+.finding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+}
+
+.finding-actions:empty {
+  display: none;
+}
+
 .received {
   color: var(--ink-soft);
   font-size: var(--text-small);

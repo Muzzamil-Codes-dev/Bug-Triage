@@ -14,6 +14,10 @@
   max-width: 11ch;
 }
 
+.hero h1 span {
+  display: block;
+}
+
 .hero .lead {
   max-width: 32rem;
 }
@@ -173,6 +177,21 @@
   display: grid;
   gap: 0.5rem;
   align-content: start;
+}
+
+/* Stacked, only the picked answer is open, so the report stays in sight. */
+@media (max-width: 899px) {
+  .explorer-findings {
+    gap: 0;
+  }
+
+  .explorer-findings button {
+    padding-block: 0.65rem;
+  }
+
+  .explorer-findings button[aria-pressed="false"] span {
+    display: none;
+  }
 }
 
 @media (min-width: 900px) {

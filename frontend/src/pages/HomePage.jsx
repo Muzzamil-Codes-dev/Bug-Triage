@@ -13,7 +13,7 @@ export default function HomePage({ options }) {
       <section className="hero">
         <div className="hero-words">
           <h1 ref={headingRef} tabIndex={-1}>
-            Messy bug report in. Clear next step out.
+            <span>Messy bug report in.</span> <span>Clear next step out.</span>
           </h1>
           <p className="lead">
             Paste what someone sent you. Get back what is wrong, how urgent it is

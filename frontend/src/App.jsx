@@ -42,8 +42,8 @@ export default function App() {
       <SiteHeader routeName={route.name} />
       {options.options?.demo && (
         <aside className="demo-note" aria-label="Demo mode">
-          <strong>Demo mode.</strong> Answers come from a small offline stand-in,
-          not a real language model, so do not judge the quality by them.
+          <strong>Demo mode.</strong> Answers come from a simple offline stand-in,
+          not a real language model.
         </aside>
       )}
       <main id="main" tabIndex={-1}>
