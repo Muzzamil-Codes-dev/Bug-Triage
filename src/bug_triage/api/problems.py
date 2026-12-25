@@ -38,6 +38,11 @@ TRIAGE_PROBLEMS: dict[type[errors.TriageError], tuple[int, str, str]] = {
     errors.StaleVersion: (409, "stale-version", "This triage changed"),
     errors.NotReviewable: (409, "not-reviewable", "This triage is not awaiting review"),
     errors.NotRetryable: (409, "not-retryable", "This triage cannot be retried"),
+    errors.ActionNotFound: (404, "not-found", "Not found"),
+    errors.StaleAction: (409, "stale-version", "This action changed"),
+    errors.NotDecidable: (409, "not-decidable", "This action is not waiting"),
+    errors.TicketNotReady: (409, "ticket-not-ready", "The ticket is not done yet"),
+    errors.ActionNotRetryable: (409, "not-retryable", "This action cannot be retried"),
     errors.IdempotencyKeyReused: (
         422,
         "idempotency-key-reused",
@@ -138,8 +143,8 @@ def _message(item: dict[str, Any]) -> str:
 def problem_docs(*statuses: int) -> dict[int | str, dict[str, Any]]:
     """The `responses` argument that documents these errors on a route."""
     descriptions = {
-        404: "No triage has this id",
-        409: "The triage changed, or is not in the right state",
+        404: "Nothing has this id",
+        409: "It changed, or is not in the right state",
         413: "The request body is too large",
         422: "The request is not valid",
         500: "Unexpected error",

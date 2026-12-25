@@ -373,7 +373,13 @@ def test_openapi_documents_every_response(api):
             "201", "404", "409", "413", "422", "500", "503",
         ],
         "POST /triages/{triage_id}/retry": ["202", "404", "409", "422", "500", "503"],
+        "GET /triages/{triage_id}/actions": ["200", "404", "422", "500"],
+        "POST /actions/{action_id}/decisions": [
+            "201", "404", "409", "413", "422", "500",
+        ],
+        "POST /actions/{action_id}/retry": ["202", "404", "409", "422", "500"],
         "GET /options": ["200", "500"],
     }  # fmt: skip
     schemas = document["components"]["schemas"]
     assert {"Problem", "ValidationProblem", "FieldError", "Triage"} <= set(schemas)
+    assert "tracker" not in schemas["Action"]["properties"]

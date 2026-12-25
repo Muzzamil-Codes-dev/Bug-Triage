@@ -217,6 +217,145 @@ Status `409`.
 }
 ```
 
+## See what follows from an approval
+
+An approval plans actions in a ticket system: a ticket for the problem, or a
+comment if a duplicate already has a ticket, and an alert if it is urgent. This
+list is empty until the triage is approved. Poll it while an action is `queued`
+or `running`.
+
+```bash
+curl http://127.0.0.1:8000/api/v1/triages/tri_9f2c4e1ab03d/actions
+```
+
+Status `200`.
+
+```json
+{
+  "items": [
+    {
+      "id": "act_5d0c7ae91b3f4e2a8c6d1f07",
+      "triage_id": "tri_9f2c4e1ab03d",
+      "version": 1,
+      "kind": "create_ticket",
+      "status": "waiting",
+      "reason": "The severity is critical.",
+      "title": "Checkout fails with HTTP 500 for many customers.",
+      "body": "Checkout fails with HTTP 500 for many customers.\n\nSeverity: critical. The reviewer changed this from high.\nTeam: Payments\n\nLikely causes:\n\n- A recent change may be the cause: v2.14 moved the timeout setting.\n\nNext steps:\n\n- Reproduce the problem with the steps in the report.\n- Compare the behaviour before and after the most recent change.\n- Add a test that fails in the same way before fixing it.\n\nQuotes from the report:\n\n> Recent changes: v2.14 moved the timeout setting.\n\n> Checkout fails with HTTP 500 for many customers.\n\n> Service: shop-api",
+      "ticket": null,
+      "error": null,
+      "attempts": 0,
+      "events": [
+        {
+          "at": "2026-12-22T12:21:44Z",
+          "what": "planned",
+          "by": "rules",
+          "note": null
+        }
+      ],
+      "created_at": "2026-12-22T12:21:44Z",
+      "updated_at": "2026-12-22T12:21:44Z"
+    },
+    {
+      "id": "act_c81e2b7f4a9d4c0693ab5e18",
+      "triage_id": "tri_9f2c4e1ab03d",
+      "version": 1,
+      "kind": "alert_team",
+      "status": "waiting",
+      "reason": "Alerts interrupt people, so a person always decides. The severity is critical.",
+      "title": "Checkout fails with HTTP 500 for many customers.",
+      "body": "This needs attention soon.\n\nSeverity: critical. The reviewer changed this from high.\nTeam: Payments\n\nCheckout fails with HTTP 500 for many customers.",
+      "ticket": null,
+      "error": null,
+      "attempts": 0,
+      "events": [
+        {
+          "at": "2026-12-22T12:21:44Z",
+          "what": "planned",
+          "by": "rules",
+          "note": null
+        }
+      ],
+      "created_at": "2026-12-22T12:21:44Z",
+      "updated_at": "2026-12-22T12:21:44Z"
+    }
+  ],
+  "tracker": "practice"
+}
+```
+
+- `title` and `body` are exactly what will be sent. GitHub also gets an
+  invisible marker, explained under "Never twice".
+- `reason` says why the action waits, or why it did not have to.
+- `ticket` is the ticket that a comment or an alert goes to, or the one that was
+  created. It is null until there is one. `url` is null in the practice tracker.
+- `error` is only set when the status is `failed`.
+- `tracker` is `practice` or `github`.
+
+## Decide about an action
+
+`decision` is `approve` or `decline`. `version` is the version you looked at.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/actions/act_c81e2b7f4a9d4c0693ab5e18/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"decision": "approve", "version": 1}'
+```
+
+An alert points to its ticket, so this one is too early. Status `409`.
+
+```json
+{
+  "type": "/problems/ticket-not-ready",
+  "title": "The ticket is not done yet",
+  "status": 409,
+  "detail": "The alert points to the ticket, so the ticket has to be done first."
+}
+```
+
+The ticket itself can be approved:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/actions/act_5d0c7ae91b3f4e2a8c6d1f07/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"decision": "approve", "version": 1}'
+```
+
+Status `201`. The answer is the whole action, with these parts changed:
+
+```json
+{
+  "status": "queued",
+  "version": 2,
+  "events": [
+    {"at": "2026-12-22T12:21:44Z", "what": "planned", "by": "rules", "note": null},
+    {"at": "2026-12-22T12:21:50Z", "what": "approved", "by": "person", "note": null}
+  ]
+}
+```
+
+Declining the ticket also declines an alert that waits for it.
+
+## Retry a failed action
+
+`POST /api/v1/actions/{id}/retry` has no body and answers `202` with the action.
+It only works when the status is `failed`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/actions/act_c81e2b7f4a9d4c0693ab5e18/retry
+```
+
+Status `409`.
+
+```json
+{
+  "type": "/problems/not-retryable",
+  "title": "This action cannot be retried",
+  "status": 409,
+  "detail": "This action is waiting. Only a failed one can be retried."
+}
+```
+
 ## Options
 
 The choices and limits that a client needs. `demo` is true when the offline demo
@@ -279,11 +418,13 @@ Status `422`.
 
 | `type` | Status | When |
 |---|---|---|
-| `/problems/not-found` | 404 | There is no such triage or address |
+| `/problems/not-found` | 404 | There is no such triage, action or address |
 | `/problems/method-not-allowed` | 405 | The address exists, but not for this method |
-| `/problems/stale-version` | 409 | Somebody changed the triage after you loaded it |
+| `/problems/stale-version` | 409 | Somebody changed the triage or action after you loaded it |
 | `/problems/not-reviewable` | 409 | The triage is not awaiting review |
-| `/problems/not-retryable` | 409 | The triage has not failed |
+| `/problems/not-retryable` | 409 | The triage or action has not failed |
+| `/problems/not-decidable` | 409 | The action is not waiting for a person |
+| `/problems/ticket-not-ready` | 409 | The alert was approved before its ticket was done |
 | `/problems/too-large` | 413 | The body is over 256 KiB |
 | `/problems/validation` | 422 | A field is missing or wrong |
 | `/problems/idempotency-key-reused` | 422 | The key belongs to a different report |
@@ -301,6 +442,16 @@ an `error` with one of these codes:
 | `interrupted` | The server stopped during the run |
 | `internal` | Unexpected. The server log has the details |
 
+An action that fails is not an HTTP error either. Its `error` has one of these
+codes:
+
+| `code` | Meaning |
+|---|---|
+| `tracker_unavailable` | The ticket system did not answer in time or had a problem, three times in a row |
+| `tracker_refused` | The ticket system said no, for example because of the token |
+| `tracker_changed` | The action was planned for another ticket system than the app uses now |
+| `internal` | Unexpected. The server log has the details |
+
 ## States
 
 ```
@@ -313,6 +464,17 @@ queued -> running -> awaiting_review -> approved
 `version` starts at 1 and goes up by 1 with every change of status. Runs live in
 the server process. If it stops, unfinished runs become `failed` at the next
 start and can be retried. Run only one server process per database.
+
+An action has its own status and version:
+
+```
+waiting -> queued -> running -> done
+        -> declined          -> failed -> queued      (retry)
+```
+
+An action that needs no approval starts as `queued`. One thread runs the actions
+one at a time. If the server stops, it finishes the `queued` and `running` ones
+at the next start.
 
 ## What happens in a run
 
@@ -368,6 +530,37 @@ The core flows are sign in, search, checkout, payment and orders.
 
 The default list is in `src/bug_triage/triage/policy.py`. To use your own, set
 `TEAMS_FILE` to a JSON file with a list of `id`, `name` and `description`.
+
+## Actions
+
+Code plans the actions, never the model. They are saved in the same transaction
+as the approval, so neither can exist without the other.
+
+| Action | Planned when |
+|---|---|
+| `create_ticket` | No duplicate has a ticket yet |
+| `comment_on_ticket` | A duplicate already has a ticket |
+| `alert_team` | The severity is high or critical. It comes with one of the two above |
+
+An action runs without asking only if all of this is true:
+
+- it is not an alert
+- the severity is low or medium
+- the triage has a team
+- every duplicate already has a ticket
+
+The rules use the values after the corrections of the reviewer. They are in
+`src/bug_triage/triage/actions.py`.
+
+**What is sent.** The summary, severity, team, causes, next steps and checked
+quotes, not the whole report. These texts can come from anyone who can file a
+bug, so an invisible space (U+200B) is put after characters that could notify
+people, hide text or make links, such as the `@` in `@name`.
+
+**Never twice.** Each attempt first looks for the id of the action in the ticket
+system. If an answer got lost after the ticket was made, the next attempt finds
+that ticket instead of making another. Timeouts, status 429 and server errors get
+3 attempts. Everything else fails at once, and a person can retry it.
 
 ## Secrets in reports
 

@@ -18,6 +18,7 @@ from bug_triage.triage.actions import (
     Actor,
     EventName,
     Ticket,
+    TrackerName,
     plan_actions,
 )
 from bug_triage.triage.errors import (
@@ -56,7 +57,7 @@ class ActionService:
         self._worker = threading.Thread(target=self._work, name="actions", daemon=True)
 
     @property
-    def tracker_name(self) -> str:
+    def tracker_name(self) -> TrackerName:
         return self._tracker.name
 
     def start(self) -> None:

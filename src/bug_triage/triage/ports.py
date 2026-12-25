@@ -3,11 +3,11 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Protocol
 
 from pydantic import BaseModel
 
-from bug_triage.triage.actions import Action, Ticket
+from bug_triage.triage.actions import Action, Ticket, TrackerName
 from bug_triage.triage.models import Status, Step, Triage
 
 
@@ -116,7 +116,7 @@ class Tracker(Protocol):
     """
 
     @property
-    def name(self) -> Literal["practice", "github"]: ...
+    def name(self) -> TrackerName: ...
 
     @property
     def place(self) -> str:

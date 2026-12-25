@@ -50,7 +50,7 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    app.include_router(make_router(service, settings))
+    app.include_router(make_router(service, actions, settings))
     add_problem_handlers(app)
     add_problem_schemas(app)
     add_frontend(app, settings.frontend_dist)

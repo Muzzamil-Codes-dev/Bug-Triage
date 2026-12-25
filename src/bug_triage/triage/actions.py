@@ -25,6 +25,7 @@ EventName = Literal[
     "planned", "approved", "declined", "started", "done", "failed", "retried"
 ]
 Actor = Literal["rules", "person", "app"]
+TrackerName = Literal["practice", "github"]
 
 URGENT: tuple[SeverityValue, ...] = ("critical", "high")
 

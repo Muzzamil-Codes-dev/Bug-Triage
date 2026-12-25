@@ -1,4 +1,4 @@
-"""Request bodies, and the answers that are not simply a Triage."""
+"""Request bodies, and the answers that are not simply a Triage or an Action."""
 
 from datetime import datetime
 from typing import Annotated
@@ -12,6 +12,7 @@ from pydantic import (
     field_validator,
 )
 
+from bug_triage.triage.actions import Action, ActionDecision, TrackerName
 from bug_triage.triage.models import (
     Corrections,
     Decision,
@@ -96,6 +97,16 @@ class TriageSummary(BaseModel):
 class TriagePage(BaseModel):
     items: list[TriageSummary]
     next_cursor: str | None
+
+
+class ActionList(BaseModel):
+    items: list[Action]
+    tracker: TrackerName = Field(description="Where new tickets go.")
+
+
+class DecisionRequest(BaseModel):
+    decision: ActionDecision
+    version: int = Field(description="The version of the action you looked at.")
 
 
 class SeverityOption(BaseModel):
