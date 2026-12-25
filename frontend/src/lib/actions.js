@@ -32,6 +32,11 @@ export const waitsForTicket = (action, items) =>
   action.kind === "alert_team" &&
   items.some((other) => other.kind !== "alert_team" && other.status !== "done");
 
+/** Without a ticket there is nothing to point at, so a waiting alert goes too. */
+export const takesAlertAlong = (action, items) =>
+  action.kind !== "alert_team" &&
+  items.some((other) => other.kind === "alert_team" && other.status === "waiting");
+
 const EVENT_WORDS = {
   planned: "Planned",
   approved: "Approved",

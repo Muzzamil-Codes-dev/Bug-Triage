@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { DecidedBanner, FailedBanner } from "../components/Banners.jsx";
 import Ladybird from "../components/Ladybird.jsx";
 import Message from "../components/Message.jsx";
+import NextSteps from "../components/NextSteps.jsx";
 import Progress from "../components/Progress.jsx";
 import ReportPanel from "../components/ReportPanel.jsx";
 import ReviewHistory from "../components/ReviewHistory.jsx";
@@ -105,6 +106,7 @@ export default function TriagePage({ id, options }) {
       {(status === "approved" || status === "rejected") && (
         <DecidedBanner triage={triage} headingRef={headingRef} />
       )}
+      {status === "approved" && <NextSteps triageId={id} />}
       {result && (view === "working" || status === "failed") && (
         <p className="earlier">Below is the earlier answer, until a new one is ready.</p>
       )}

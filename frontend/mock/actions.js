@@ -68,7 +68,7 @@ export function createMockActions({ stepMs, now, stamp }) {
 
     let reason = "It is not urgent and has a team, so it goes ahead by itself.";
     if (tickets.includes(null)) reason = "A similar report has no ticket yet, so have a look first.";
-    if (!result.team) reason = "No team has been picked, so have a look first.";
+    if (!result.team) reason = "It has no team yet, so have a look first.";
     if (urgent) reason = "This is urgent, so a person checks it first.";
     add(triage, {
       kind: ticket ? "comment_on_ticket" : "create_ticket",
@@ -85,7 +85,6 @@ export function createMockActions({ stepMs, now, stamp }) {
         runsAlone: false,
         title: `Urgent: ${result.title}`,
         body: `${result.team?.name ?? "Whoever is on duty"}, please look at this soon.\n\n${result.summary}`,
-        ticket,
       });
     }
   }
@@ -94,8 +93,11 @@ export function createMockActions({ stepMs, now, stamp }) {
     if (action.kind === "create_ticket") {
       ticketCount += 1;
       action.ticket = { ref: `PT-${ticketCount}`, url: null };
-      const alert = ofTriage(action.triage_id).find((other) => other.kind === "alert_team");
-      if (alert) alert.ticket = action.ticket;
+    }
+    const alert = ofTriage(action.triage_id).find((other) => other.kind === "alert_team");
+    if (alert && alert !== action) {
+      alert.ticket = action.ticket;
+      alert.version += 1;
     }
     move(action, "done", "done", "app");
   }
@@ -140,7 +142,7 @@ export function createMockActions({ stepMs, now, stamp }) {
       action.reason = "Someone else had a look at this just now.";
     }
     if (action.status !== "waiting") {
-      return problem(409, "not-waiting", "Already decided", "This step is not waiting for a decision.");
+      return problem(409, "not-decidable", "Already decided", "This step is not waiting for a decision.");
     }
     if (version !== action.version) {
       return problem(409, "stale-version", "This step changed", "Load it again, then decide.");
@@ -155,7 +157,7 @@ export function createMockActions({ stepMs, now, stamp }) {
       return json(201, show(action));
     }
     if (action.kind === "alert_team" && ticketStep(action.triage_id).status !== "done") {
-      return problem(409, "ticket-not-done", "The ticket comes first", "Approve this after its ticket is done.");
+      return problem(409, "ticket-not-ready", "The ticket comes first", "Approve this after its ticket is done.");
     }
     queue(action, "approved");
     return json(201, show(action));
