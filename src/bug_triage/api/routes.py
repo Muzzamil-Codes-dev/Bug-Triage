@@ -6,6 +6,8 @@ from fastapi import APIRouter, Header, Query, Response
 
 from bug_triage.api.problems import problem_docs
 from bug_triage.api.schemas import (
+    ActionList,
+    DecisionRequest,
     Options,
     ReviewRequest,
     SeverityOption,
@@ -14,6 +16,8 @@ from bug_triage.api.schemas import (
     summarize,
 )
 from bug_triage.settings import Settings
+from bug_triage.triage.action_service import ActionService
+from bug_triage.triage.actions import Action
 from bug_triage.triage.errors import InvalidInput
 from bug_triage.triage.models import Status, Triage
 from bug_triage.triage.policy import SEVERITY_DESCRIPTIONS
@@ -22,7 +26,9 @@ from bug_triage.triage.service import TriageService
 API_PREFIX = "/api/v1"
 
 
-def make_router(service: TriageService, settings: Settings) -> APIRouter:
+def make_router(
+    service: TriageService, actions: ActionService, settings: Settings
+) -> APIRouter:
     router = APIRouter(prefix=API_PREFIX, tags=["triages"])
 
     @router.post(
@@ -83,6 +89,30 @@ def make_router(service: TriageService, settings: Settings) -> APIRouter:
     def retry_triage(triage_id: str) -> Triage:
         """Run a failed triage again."""
         return service.retry(triage_id)
+
+    @router.get("/triages/{triage_id}/actions", responses=problem_docs(404, 422, 500))
+    def list_actions(triage_id: str) -> ActionList:
+        """What follows from an approval. Empty if the triage is not approved."""
+        triage = service.get(triage_id)
+        return ActionList(items=actions.of(triage.id), tracker=actions.tracker_name)
+
+    @router.post(
+        "/actions/{action_id}/decisions",
+        status_code=201,
+        responses=problem_docs(404, 409, 413, 422, 500),
+    )
+    def decide_action(action_id: str, body: DecisionRequest) -> Action:
+        """Approve or decline an action that waits for a person."""
+        return actions.decide(action_id, body.decision, body.version)
+
+    @router.post(
+        "/actions/{action_id}/retry",
+        status_code=202,
+        responses=problem_docs(404, 409, 422, 500),
+    )
+    def retry_action(action_id: str) -> Action:
+        """Try a failed action again."""
+        return actions.retry(action_id)
 
     @router.get("/options", responses=problem_docs(500))
     def get_options() -> Options:

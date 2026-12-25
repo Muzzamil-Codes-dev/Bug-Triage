@@ -52,7 +52,10 @@ export default function ReviewPanel({
   return (
     <section className="review" aria-labelledby="review-title">
       <h2 id="review-title">Does this look right?</h2>
-      <p>Nothing is settled until you decide.</p>
+      <p>
+        Check the urgency and the team first. Once you approve, a low or medium one can open a
+        ticket straight away. Anything more urgent asks you again.
+      </p>
 
       {options.failed && (
         <Notice title="The team and urgency choices did not load">

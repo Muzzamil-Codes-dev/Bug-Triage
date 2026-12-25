@@ -38,7 +38,7 @@ export function DecidedBanner({ triage, headingRef }) {
       </h1>
       <p className="lead">
         {approved
-          ? `${owner} Nobody has been messaged, so pass it on when you are ready.`
+          ? `${owner} See below what happens next.`
           : "No further work will happen on this triage."}
       </p>
       <div className="button-row">

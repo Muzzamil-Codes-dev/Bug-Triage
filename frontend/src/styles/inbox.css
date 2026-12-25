@@ -92,12 +92,14 @@
   font-weight: 650;
 }
 
-.status[data-status="awaiting_review"] {
+.status[data-status="awaiting_review"],
+.status[data-status="waiting"] {
   background: var(--mark);
   color: var(--mark-ink);
 }
 
-.status[data-status="approved"] {
+.status[data-status="approved"],
+.status[data-status="done"] {
   background: var(--low-soft);
   color: var(--low);
 }

@@ -1,12 +1,14 @@
-"""Saves triages in one SQLite file."""
+"""Saves triages and their actions in one SQLite file."""
 
 import json
 import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path
 
+from bug_triage.adapters.sqlite_file import connect, write
+from bug_triage.triage.actions import Action, Ticket
 from bug_triage.triage.errors import TooBusy
 from bug_triage.triage.models import Status, Step, Triage
 
@@ -27,6 +29,27 @@ CREATE TABLE IF NOT EXISTS triages (
 );
 CREATE INDEX IF NOT EXISTS triages_by_status ON triages (status, position);
 
+CREATE TABLE IF NOT EXISTS actions (
+    position        INTEGER PRIMARY KEY AUTOINCREMENT,
+    id              TEXT NOT NULL UNIQUE,
+    triage_id       TEXT NOT NULL REFERENCES triages (id),
+    version         INTEGER NOT NULL,
+    kind            TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    reason          TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    body            TEXT NOT NULL,
+    ticket          TEXT,
+    error           TEXT,
+    attempts        INTEGER NOT NULL,
+    events          TEXT NOT NULL,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    tracker         TEXT NOT NULL,
+    UNIQUE (triage_id, kind)
+);
+CREATE INDEX IF NOT EXISTS actions_by_status ON actions (status, position);
+
 -- Full-text index. Its rowid is the position of the triage.
 CREATE VIRTUAL TABLE IF NOT EXISTS triage_search
     USING fts5(title, summary, report, tokenize = 'porter unicode61');
@@ -45,13 +68,19 @@ COLUMNS = (
     "id", "status", "version", "report", "created_at", "updated_at", *JSON_COLUMNS,
 )  # fmt: skip
 
+ACTION_JSON_COLUMNS = ("ticket", "error", "events")
+ACTION_COLUMNS = (
+    "id", "triage_id", "version", "kind", "status", "reason", "title", "body",
+    "attempts", "created_at", "updated_at", "tracker", *ACTION_JSON_COLUMNS,
+)  # fmt: skip
+
 
 class SqliteStore:
     def __init__(self, path: Path):
-        self._path = path
+        self.path = path
 
     def open(self) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             _require_full_text_search(db)
             # Lets people read while a run is saving its progress.
@@ -124,7 +153,11 @@ class SqliteStore:
         return [_to_triage(row) for row in rows]
 
     def save(
-        self, triage: Triage, expected_version: int, max_waiting: int | None = None
+        self,
+        triage: Triage,
+        expected_version: int,
+        max_waiting: int | None = None,
+        actions: Sequence[Action] = (),
     ) -> bool:
         row = _to_row(triage)
         with self._write() as db:
@@ -150,6 +183,12 @@ class SqliteStore:
                     "(SELECT position FROM triages WHERE id = ?)",
                     (triage.result.title, triage.result.summary, triage.id),
                 )
+            for action in actions:
+                db.execute(
+                    f"INSERT INTO actions ({', '.join(ACTION_COLUMNS)}) "
+                    f"VALUES ({', '.join(f':{column}' for column in ACTION_COLUMNS)})",
+                    _action_row(action),
+                )
             return True
 
     def save_steps(
@@ -167,30 +206,68 @@ class SqliteStore:
                 ),
             )
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        """A connection for one operation, so threads never share one."""
-        db = sqlite3.connect(self._path, timeout=10, isolation_level=None)
-        db.row_factory = sqlite3.Row
-        try:
-            yield db
-        finally:
-            db.close()
-
-    @contextmanager
-    def _write(self) -> Iterator[sqlite3.Connection]:
-        """A transaction that takes the write lock at the start.
-
-        Whatever it reads therefore stays true until it is done writing.
-        """
+    def get_action(self, action_id: str) -> Action | None:
         with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                yield db
-            except BaseException:
-                db.execute("ROLLBACK")
-                raise
-            db.execute("COMMIT")
+            row = db.execute(
+                "SELECT * FROM actions WHERE id = ?", (action_id,)
+            ).fetchone()
+        return _to_action(row) if row else None
+
+    def actions_of(self, triage_id: str) -> list[Action]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM actions WHERE triage_id = ? ORDER BY position",
+                (triage_id,),
+            ).fetchall()
+        return [_to_action(row) for row in rows]
+
+    def next_action(self) -> Action | None:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM actions WHERE status IN ('queued', 'running') "
+                "ORDER BY position LIMIT 1"
+            ).fetchone()
+        return _to_action(row) if row else None
+
+    def save_actions(self, actions: Sequence[Action]) -> bool:
+        with self._write() as db:
+            for action in actions:
+                saved = db.execute(
+                    "SELECT version FROM actions WHERE id = ?", (action.id,)
+                ).fetchone()
+                if saved is None or saved["version"] != action.version - 1:
+                    return False
+            # The write lock is held, so the versions are still the same here.
+            for action in actions:
+                db.execute(
+                    """
+                    UPDATE actions
+                    SET status = :status, version = :version, ticket = :ticket,
+                        error = :error, attempts = :attempts, events = :events,
+                        updated_at = :updated_at
+                    WHERE id = :id
+                    """,
+                    _action_row(action),
+                )
+        return True
+
+    def tickets_of(self, triage_ids: Sequence[str], tracker: str) -> dict[str, Ticket]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT triage_id, ticket FROM actions "
+                "WHERE triage_id IN (SELECT value FROM json_each(?)) AND tracker = ? "
+                "AND status = 'done' AND kind != 'alert_team'",
+                (json.dumps(list(triage_ids)), tracker),
+            ).fetchall()
+        return {
+            row["triage_id"]: Ticket.model_validate_json(row["ticket"]) for row in rows
+        }
+
+    def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        return connect(self.path)
+
+    def _write(self) -> AbstractContextManager[sqlite3.Connection]:
+        return write(self.path)
 
 
 def _require_full_text_search(db: sqlite3.Connection) -> None:
@@ -216,15 +293,37 @@ def _check_queue(db: sqlite3.Connection, max_waiting: int) -> None:
 def _to_row(triage: Triage) -> dict[str, object]:
     """The values to save, in the order of COLUMNS."""
     data = triage.model_dump(mode="json")
-    for column in JSON_COLUMNS:
-        if data[column] is not None:
-            data[column] = json.dumps(data[column], ensure_ascii=False)
-    return {column: data[column] for column in COLUMNS}
+    return {column: data[column] for column in COLUMNS} | _as_json(data, JSON_COLUMNS)
 
 
 def _to_triage(row: sqlite3.Row) -> Triage:
-    data = {column: row[column] for column in COLUMNS}
-    for column in JSON_COLUMNS:
+    return Triage.model_validate(_from_json(row, COLUMNS, JSON_COLUMNS))
+
+
+def _action_row(action: Action) -> dict[str, object]:
+    # The model leaves `tracker` out of its own dump, which the API returns.
+    data = {**action.model_dump(mode="json"), "tracker": action.tracker}
+    return data | _as_json(data, ACTION_JSON_COLUMNS)
+
+
+def _to_action(row: sqlite3.Row) -> Action:
+    return Action.model_validate(_from_json(row, ACTION_COLUMNS, ACTION_JSON_COLUMNS))
+
+
+def _as_json(data: dict[str, object], columns: tuple[str, ...]) -> dict[str, str | None]:
+    return {
+        column: None
+        if data[column] is None
+        else json.dumps(data[column], ensure_ascii=False)
+        for column in columns
+    }
+
+
+def _from_json(
+    row: sqlite3.Row, columns: tuple[str, ...], json_columns: tuple[str, ...]
+) -> dict[str, object]:
+    data = {column: row[column] for column in columns}
+    for column in json_columns:
         if data[column] is not None:
             data[column] = json.loads(data[column])
-    return Triage.model_validate(data)
+    return data

@@ -22,6 +22,27 @@ class NotRetryable(TriageError):
     pass
 
 
+class ActionNotFound(TriageError):
+    def __init__(self, action_id: str):
+        super().__init__(f"There is no action with the id {action_id}.")
+
+
+class StaleAction(TriageError):
+    pass
+
+
+class NotDecidable(TriageError):
+    pass
+
+
+class TicketNotReady(TriageError):
+    pass
+
+
+class ActionNotRetryable(TriageError):
+    pass
+
+
 class IdempotencyKeyReused(TriageError):
     pass
 
@@ -45,3 +66,16 @@ class RunFailed(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+class TrackerError(Exception):
+    """The ticket system did not do it. The message is shown to people.
+
+    `temporary` means that the same request may work a little later. The message
+    must never hold what the ticket system answered, which nobody has vetted.
+    """
+
+    def __init__(self, code: str, message: str, temporary: bool):
+        super().__init__(message)
+        self.code = code
+        self.temporary = temporary

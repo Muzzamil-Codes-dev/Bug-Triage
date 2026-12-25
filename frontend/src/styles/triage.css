@@ -74,6 +74,88 @@
   color: var(--ink);
 }
 
+/* What happens after an approval */
+
+.next-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.next-steps h2 {
+  font-size: 1.875rem;
+}
+
+.actions {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  justify-items: start;
+  padding: clamp(1.25rem, 3.5vw, 2.25rem);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.action[data-status="declined"] {
+  background: var(--surface-soft);
+  box-shadow: none;
+}
+
+.action-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.action-ticket {
+  font-weight: 650;
+}
+
+.action details {
+  width: 100%;
+}
+
+.action summary {
+  width: fit-content;
+  padding: 0.6rem 0;
+  color: var(--primary);
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+
+.preview-text {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-field);
+  background: var(--bg);
+}
+
+.preview-text p {
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+}
+
+.action-events {
+  display: grid;
+  gap: 0.5rem;
+  font-size: var(--text-small);
+}
+
+.action-events time {
+  color: var(--ink-soft);
+}
+
 .earlier {
   font-weight: 650;
 }

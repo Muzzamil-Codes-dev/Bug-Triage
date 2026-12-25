@@ -9,12 +9,14 @@ from fakes import (
     OUTAGE,
     REPORT,
     BlockingModel,
+    FakeTracker,
     ScriptedModel,
     facts,
 )
 
 from bug_triage.adapters.sqlite_store import SqliteStore
 from bug_triage.triage import service as service_module
+from bug_triage.triage.action_service import ActionService
 from bug_triage.triage.answers import ExtractedFacts
 from bug_triage.triage.errors import (
     NotRetryable,
@@ -31,12 +33,14 @@ def start(tmp_path):
     services = []
 
     def start_service(model, max_running=2, max_waiting=10) -> TriageService:
+        store = SqliteStore(tmp_path / "test.sqlite")
         service = TriageService(
-            SqliteStore(tmp_path / "test.sqlite"),
+            store,
             model,
             DEFAULT_TEAMS,
             max_running,
             max_waiting,
+            ActionService(store, FakeTracker()),
         )
         service.start()
         services.append(service)
