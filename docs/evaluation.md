@@ -196,6 +196,16 @@ The run stops at the first refused call. The report that was cut short is left o
 
 Replace these with real counts after the first paid run.
 
+## Actions that should have waited
+
+```bash
+uv run python -m evaluation.action_safety
+```
+
+This is free and offline. It sends the 30 reports through the demo model, approves every answer as it is, and compares which actions ran without asking with what the labels say. On 25 December 2026, 20 of 36 actions ran alone, 9 of those should have waited, and 1 of the 16 that waited did not need to.
+
+It measures the worst case, a reviewer who corrects nothing, on word rules instead of a model and with labels nobody has checked. Use it to compare changes to the rules, not as an error rate.
+
 ## Tests
 
 ```bash
