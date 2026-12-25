@@ -10,7 +10,7 @@ import uvicorn
 
 from bug_triage import frontend_build
 from bug_triage.api.app import create_app
-from bug_triage.settings import load_settings
+from bug_triage.settings import SettingsError, load_settings
 
 
 def main() -> None:
@@ -23,7 +23,10 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-    settings = load_settings()
+    try:
+        settings = load_settings()
+    except SettingsError as error:
+        raise SystemExit(f"Cannot start: {error}") from None
     _ensure_frontend_built()
 
     if not args.no_browser:

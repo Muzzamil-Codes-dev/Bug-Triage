@@ -1,6 +1,7 @@
 """Running actions: decisions, failures, restarts and the practice tracker."""
 
 import logging
+import sqlite3
 import threading
 import time
 
@@ -358,3 +359,20 @@ def test_the_practice_tracker_does_each_thing_once(store, start):
         assert db.execute("SELECT count(*) FROM practice_tickets").fetchone()[0] == 1
         assert db.execute("SELECT count(*) FROM practice_comments").fetchone()[0] == 1
         assert db.execute("SELECT urgent FROM practice_tickets").fetchone()[0] == 1
+
+
+def test_a_database_error_does_not_end_the_worker(store, start, monkeypatch):
+    look = store.next_action
+    broken = [sqlite3.OperationalError("disk I/O error")]
+
+    def look_after_an_error():
+        if broken:
+            raise broken.pop()
+        return look()
+
+    monkeypatch.setattr(store, "next_action", look_after_an_error)
+    service = start(FakeTracker())
+
+    [action] = _approve(store, service)
+
+    assert _wait(service, action, "done").attempts == 1

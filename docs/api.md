@@ -562,6 +562,21 @@ system. If an answer got lost after the ticket was made, the next attempt finds
 that ticket instead of making another. Timeouts, status 429 and server errors get
 3 attempts. Everything else fails at once, and a person can retry it.
 
+**Where tickets go.** By default into the practice tracker, a few tables in the
+same database, with names such as `PT-1`. Nothing leaves your computer. For real
+issues on GitHub, set these three and restart:
+
+```
+TICKETS=github
+GITHUB_TOKEN=...
+GITHUB_REPO=owner/name
+```
+
+The token needs permission to write issues in that one repository. An alert is a
+comment and the label `urgent`. The id of the action goes into each issue and
+comment as an HTML comment, which GitHub does not show on the page. An action that was
+planned for one tracker is never sent to another.
+
 ## Secrets in reports
 
 Before a report or feedback is saved or sent, likely secrets are replaced with
