@@ -5,18 +5,16 @@
  * Words in a report choose what happens:
  *   [fail]   the first run fails, a retry works
  *   [stale]  someone else changes the triage just before the first review
+ *   [seen]   the report before this one is about the same bug
+ *   [ticket-fail]   the first try at each step fails, a retry works
+ *   [ticket-stale]  someone else changes a step just before the first choice
  */
 import { SAMPLE_REPORTS } from "../src/samples.js";
+import { createMockActions } from "./actions.js";
+import { invalid, json, notFound, problem } from "./answers.js";
 import { SEVERITIES, TEAMS, makeResult, newSteps } from "./results.js";
 
 const MAX_CHARS = 20000;
-
-const json = (status, body, headers = {}) => ({ status, body, headers });
-const problem = (status, type, title, detail, extra = {}) =>
-  json(status, { type: `/problems/${type}`, title, status, detail, ...extra });
-const invalid = (field, message) =>
-  problem(422, "validation", "Check the request", message, { errors: [{ field, message }] });
-const notFound = () => problem(404, "not-found", "Not found", "There is no triage with this id.");
 
 export function createMockApi({ stepMs = 1400, now = Date.now, empty = false } = {}) {
   const triages = new Map();
@@ -24,6 +22,7 @@ export function createMockApi({ stepMs = 1400, now = Date.now, empty = false } =
   let counter = 0;
 
   const stamp = () => new Date(now()).toISOString();
+  const actions = createMockActions({ stepMs, now, stamp });
 
   function setStatus(triage, status) {
     triage.status = status;
@@ -59,6 +58,12 @@ export function createMockApi({ stepMs = 1400, now = Date.now, empty = false } =
 
   function finish(triage) {
     triage.result = makeResult(triage.report, triage.hidden.note);
+    const before = [...triages.values()].filter((other) => other !== triage && other.result).at(-1);
+    if (triage.report.includes("[seen]") && before) {
+      triage.result.duplicates = [
+        { id: before.id, title: before.result.title, reason: "Both describe the same problem." },
+      ];
+    }
     setStatus(triage, "awaiting_review");
   }
 
@@ -162,6 +167,7 @@ export function createMockApi({ stepMs = 1400, now = Date.now, empty = false } =
     } else {
       if (corrections) applyCorrections(triage.result, corrections);
       setStatus(triage, decision === "approve" ? "approved" : "rejected");
+      if (decision === "approve") actions.plan(triage);
     }
     return json(201, show(triage));
   }
@@ -203,12 +209,16 @@ export function createMockApi({ stepMs = 1400, now = Date.now, empty = false } =
     if (path === "/triages") {
       return method === "POST" ? post(body ?? {}, headers["idempotency-key"]) : list(searchParams);
     }
-    const [, id, action] = path.match(/^\/triages\/([\w-]+)(?:\/(reviews|retry))?$/) ?? [];
+    const [, actionId, change] = path.match(/^\/actions\/([\w-]+)\/(decisions|retry)$/) ?? [];
+    if (method === "POST" && actionId) return actions.change(actionId, change, body ?? {});
+
+    const [, id, action] = path.match(/^\/triages\/([\w-]+)(?:\/(reviews|retry|actions))?$/) ?? [];
     const triage = triages.get(id);
     if (!triage) return notFound();
     advance(triage);
     if (method === "POST" && action === "reviews") return review(triage, body ?? {});
     if (method === "POST" && action === "retry") return retry(triage);
+    if (action === "actions") return json(200, { items: actions.list(id), tracker: "practice" });
     return json(200, show(triage));
   }
 

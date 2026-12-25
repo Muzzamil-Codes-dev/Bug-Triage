@@ -25,3 +25,10 @@ export function connectMockApi(options) {
 }
 
 export const openPage = (path) => navigate(path);
+
+/** Approve a finished triage without going through the page. */
+export function approveTriage(api, id) {
+  const { version } = api.handle({ method: "GET", url: `/api/v1/triages/${id}` }).body;
+  const body = { decision: "approve", version, feedback: null, corrections: null };
+  return api.handle({ method: "POST", url: `/api/v1/triages/${id}/reviews`, body }).body;
+}

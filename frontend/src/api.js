@@ -73,3 +73,14 @@ export function listTriages({ status, cursor, limit = 20 }, signal) {
   if (cursor) query.set("cursor", cursor);
   return request(`/triages?${query}`, { signal });
 }
+
+export const getActions = (triageId, signal) =>
+  request(`${triagePath(triageId)}/actions`, { signal });
+
+const actionPath = (id) => `/actions/${encodeURIComponent(id)}`;
+
+export const decideAction = ({ id, version }, decision) =>
+  request(`${actionPath(id)}/decisions`, { method: "POST", body: { decision, version } });
+
+export const retryAction = ({ id }) =>
+  request(`${actionPath(id)}/retry`, { method: "POST" });
