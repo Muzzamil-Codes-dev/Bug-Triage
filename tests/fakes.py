@@ -1,15 +1,17 @@
 """A scripted model and a few ready answers, shared by the tests."""
 
 import threading
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
+from bug_triage.triage.actions import Ticket
 from bug_triage.triage.answers import (
     Assessment,
     DuplicateMatches,
     ExtractedFacts,
     QuotedEvidence,
 )
-from bug_triage.triage.errors import RunFailed
+from bug_triage.triage.errors import RunFailed, TrackerError
 from bug_triage.triage.models import Cause, Severity, Triage, TriageResult
 from bug_triage.triage.ports import ModelReply
 
@@ -124,3 +126,62 @@ def past_triage(id: str, status="approved", report=REPORT, title="Login fails") 
         steps=[],
         result=result,
     )
+
+
+SLOW = TrackerError("tracker_unavailable", "The tracker is slow.", temporary=True)
+REFUSED = TrackerError("tracker_refused", "The tracker said no.", temporary=False)
+
+
+class FakeTracker:
+    """Keeps what it was sent. `script` holds one outcome per call.
+
+    None works. An error in `before` fails without doing the work, and one in
+    `after` does the work first, like an answer that got lost.
+    """
+
+    name = "practice"
+    place = "practice"
+
+    def __init__(self, before=(), after=()):
+        self.before, self.after = list(before), list(after)
+        self.calls = []
+        self.tickets: dict[str, Ticket] = {}
+        self.comments: dict[str, tuple[str, bool]] = {}
+
+    def open(self):
+        pass
+
+    def create_ticket(self, action):
+        with self._outcome(action):
+            new = Ticket(ref=f"PT-{len(self.tickets) + 1}", url=None)
+            self.tickets.setdefault(action.id, new)
+        return self.tickets[action.id]
+
+    def comment(self, action, ticket, urgent):
+        with self._outcome(action):
+            self.comments.setdefault(action.id, (ticket.ref, urgent))
+
+    @contextmanager
+    def _outcome(self, action):
+        self.calls.append(action.id)
+        before = self.before.pop(0) if self.before else None
+        after = self.after.pop(0) if self.after else None
+        if before:
+            raise before
+        yield
+        if after:
+            raise after
+
+
+class BlockingTracker(FakeTracker):
+    """Waits in every call until the test sets `release`."""
+
+    def __init__(self):
+        super().__init__()
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def create_ticket(self, action):
+        self.started.set()
+        assert self.release.wait(timeout=10)
+        return super().create_ticket(action)

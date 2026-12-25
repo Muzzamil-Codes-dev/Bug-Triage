@@ -6,6 +6,7 @@ import pytest
 from fakes import past_triage
 
 from bug_triage.adapters.sqlite_store import SqliteStore
+from bug_triage.triage.actions import Action, ActionEvent, Ticket
 from bug_triage.triage.errors import TooBusy
 from bug_triage.triage.models import Review, Step, Triage
 
@@ -190,7 +191,7 @@ def test_search_words_cannot_act_as_operators(store, word):
 
 def test_triages_from_before_the_search_are_indexed_at_the_start(store):
     store.create(past_triage("tri_1"), None, max_waiting=5)
-    db = sqlite3.connect(store._path)
+    db = sqlite3.connect(store.path)
     db.execute("DROP TABLE triage_search")
     db.close()
 
@@ -198,3 +199,68 @@ def test_triages_from_before_the_search_are_indexed_at_the_start(store):
     store.open()
 
     assert _similar(store, "login") == ["tri_1"]
+
+
+def _action(number=1, triage_id="tri_1", **changes) -> Action:
+    values = {
+        "id": f"act_{number}",
+        "triage_id": triage_id,
+        "version": 1,
+        "kind": "create_ticket",
+        "status": "queued",
+        "reason": "Because.",
+        "title": "Größe \N{BUG}",
+        "body": "Text",
+        "ticket": Ticket(ref="PT-1", url=None),
+        "events": [ActionEvent(at=NOW, what="planned", by="rules")],
+        "created_at": NOW,
+        "updated_at": NOW,
+        "tracker": "practice",
+    }
+    return Action(**{**values, **changes})
+
+
+def test_actions_are_saved_only_together_with_the_approval(store):
+    store.create(_triage(status="awaiting_review", version=3), None, max_waiting=5)
+    approved = _triage(status="approved", version=4)
+
+    assert store.save(approved, expected_version=2, actions=[_action()]) is False
+    assert store.actions_of("tri_1") == []
+
+    # The second action breaks a rule of the table, as a full disk might.
+    with pytest.raises(sqlite3.IntegrityError):
+        store.save(approved, expected_version=3, actions=[_action(), _action()])
+    assert store.get("tri_1").status == "awaiting_review"
+    assert store.actions_of("tri_1") == []
+
+    assert store.save(approved, expected_version=3, actions=[_action()]) is True
+    assert store.actions_of("tri_1") == [_action()]
+
+
+def test_actions_change_together_or_not_at_all(store):
+    store.create(_triage(status="awaiting_review", version=3), None, max_waiting=5)
+    alert = _action(2, kind="alert_team", status="waiting")
+    approved = _triage(status="approved", version=4)
+    store.save(approved, expected_version=3, actions=[_action(), alert])
+
+    first = _action(status="done", version=2)
+    stale = alert.model_copy(update={"status": "declined", "version": 5})
+    assert store.save_actions([first, stale]) is False
+    assert store.actions_of("tri_1") == [_action(), alert]
+
+    second = alert.model_copy(update={"status": "declined", "version": 2})
+    assert store.save_actions([first, second]) is True
+    assert store.actions_of("tri_1") == [first, second]
+
+
+def test_a_database_from_before_the_actions_opens_and_works(store):
+    store.create(_triage(status="approved"), None, max_waiting=5)
+    db = sqlite3.connect(store.path)
+    db.execute("DROP TABLE actions")
+    db.close()
+
+    store.open()
+
+    assert store.actions_of("tri_1") == []
+    assert store.next_action() is None
+    assert store.tickets_of(["tri_1"], "practice") == {}

@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 import traceback
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from secrets import token_hex
@@ -12,6 +12,8 @@ from typing import get_args
 
 from pydantic import BaseModel
 
+from bug_triage.triage.action_service import ActionService
+from bug_triage.triage.actions import Action
 from bug_triage.triage.errors import (
     IdempotencyKeyReused,
     InvalidInput,
@@ -78,11 +80,13 @@ class TriageService:
         teams: tuple[Team, ...],
         max_running: int,
         max_waiting: int,
+        actions: ActionService,
     ):
         self._store = store
         self._model = model
         self._teams = teams
         self._max_waiting = max_waiting
+        self._actions = actions
         self._pool = ThreadPoolExecutor(max_running, thread_name_prefix="triage")
         self._stopping = threading.Event()
 
@@ -169,9 +173,12 @@ class TriageService:
         if decision == "revise":
             changes["steps"] = _waiting_steps()
 
-        changed = self._move(triage, STATUS_AFTER[decision], **changes)
+        actions = self._actions.plan(triage_id, result) if decision == "approve" else []
+        changed = self._move(triage, STATUS_AFTER[decision], actions, **changes)
         if changed is None:
             raise StaleVersion("Somebody else reviewed this triage just before you.")
+        if actions:
+            self._actions.wake()
         if changed.status == "queued":
             self._pool.submit(self._run, changed.id)
         return changed
@@ -225,8 +232,14 @@ class TriageService:
                 steps=[Step(name=name, status="done") for name in STEP_NAMES],
             )
 
-    def _move(self, triage: Triage, status: Status, **changes: object) -> Triage | None:
-        """Change the status. Returns None if somebody else changed it first."""
+    def _move(
+        self,
+        triage: Triage,
+        status: Status,
+        actions: Sequence[Action] = (),
+        **changes: object,
+    ) -> Triage | None:
+        """Change the status, and save the actions that follow from it. Returns None if somebody else changed it first."""
         if status not in ALLOWED_MOVES[triage.status]:
             raise ValueError(f"{triage.status} cannot become {status}")
         changed = triage.model_copy(
@@ -241,6 +254,7 @@ class TriageService:
             changed,
             expected_version=triage.version,
             max_waiting=self._max_waiting if status == "queued" else None,
+            actions=actions,
         )
         return changed if saved else None
 
